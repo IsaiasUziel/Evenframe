@@ -3,7 +3,9 @@
 ## Notes: Sharp, smooth graphics that fit your computer: profiles, quality tiers, image looks and FPS measurement. Type /ef
 ## Notes-esES: Gráficos nítidos y fluidos a la medida de tu equipo: perfiles, niveles de calidad, estilos de imagen y medición de FPS. Escribe /ef
 ## Notes-esMX: Gráficos nítidos y fluidos a la medida de tu equipo: perfiles, niveles de calidad, estilos de imagen y medición de FPS. Escribe /ef
-## Version: 2.1.0
+## Version: 2.1.1
+## Author: IsaiasUziel
+## X-License: MIT
 ## Category: Graphics
 ## Category-esES: Gráficos
 ## Category-esMX: Gráficos

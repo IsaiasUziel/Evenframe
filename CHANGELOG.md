@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.1.1
+
+### Removed
+
+- The Lab no longer tests volumetric fog (`volumeFog`). The game dropped that switch, so
+  turning it off saved nothing. A saving kept by an earlier version is removed at login;
+  the setting itself is left to the game.
+
+### Added
+
+- MIT License.
+
 ## 2.1.0
 
 ### Added

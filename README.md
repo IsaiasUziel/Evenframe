@@ -30,9 +30,10 @@ It is written for the `_forever_` client (interface 16001).
 
 ## Install
 
-1. Download this repository (or a packaged release) and put the folder in
-   `World of Warcraft/_forever_/Interface/AddOns/`. The folder must be called `Evenframe`.
-   The `tests/` and `tools/` folders are not needed in the game.
+1. Download this repository and put the folder in
+   `World of Warcraft/_forever_/Interface/AddOns/`. The folder must be called `Evenframe`:
+   GitHub's ZIP unpacks as `Evenframe-main`, so rename it. The `tests/` and `tools/` folders
+   are not needed in the game.
 2. If you use another addon that manages graphics settings, disable it first. Two addons
    writing the same settings undo each other's work.
 3. Start the game, or type `/reload` if it is already running.
@@ -86,6 +87,9 @@ and High, Performance never caps lower than Sharp, a value the game says your co
 not support is stepped down to one it does, and the render scale is never lowered just
 because the screen has many pixels. Only a first setup that measured under 30 fps makes the
 Performance profile draw at a reduced scale.
+
+Medium and High have only been tested against a simulated client so far, not on a range of
+real computers. If one of them does not suit yours, go back with `/ef undo`.
 
 ## Image
 
@@ -197,6 +201,10 @@ python3 tools/make_logo.py        # redraws media/logo.png and media/icon.tga
 
 Prior art and inspiration: the graphics addons Mac-ever and Panorama showed which settings
 are worth managing. Evenframe's code is its own.
+
+## License
+
+Released under the [MIT License](LICENSE).
 
 World of Warcraft is a trademark of Blizzard Entertainment. Evenframe is an independent
 project, not affiliated with or endorsed by Blizzard Entertainment.

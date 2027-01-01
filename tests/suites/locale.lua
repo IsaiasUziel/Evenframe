@@ -272,7 +272,7 @@ scenario("locale: the .toc", function()
 	check("the Spanish notes are not the English ones", fields["Notes-esES"] ~= fields.Notes)
 	check("category", fields.Category ~= nil)
 	eq("icon", fields.IconTexture, "Interface\\AddOns\\Evenframe\\media\\icon")
-	check("no author, licence or website claimed", fields.Author == nil and fields["X-License"] == nil)
+	eq("author and licence", tostring(fields.Author) .. "/" .. tostring(fields["X-License"]), "IsaiasUziel/MIT")
 	for _, file in ipairs(files) do
 		local handle = io.open(World.ADDON.dir .. file, "rb")
 		check("listed file exists: " .. file, handle ~= nil)
