@@ -58,12 +58,12 @@ local MUTATIONS = {
 		"local PARTICLES_LOW_WITHOUT_SECONDARY_LIGHTING = 1", "local PARTICLES_LOW_WITHOUT_SECONDARY_LIGHTING = 0" },
 }
 
-local options = { dir = os.getenv("TMPDIR") or "/tmp" }
+local options = {}
 do
 	local index = 1
 	while index <= #arg do
 		local word = arg[index]
-		if word == "--dir" or word == "--only" then
+		if word == "--dir" or word == "--only" or word == "--work" then
 			options[word:sub(3)] = arg[index + 1]
 			index = index + 2
 		elseif word == "--list" then
@@ -110,8 +110,30 @@ local function addonFiles()
 	return list
 end
 
+if options.list then
+	for index, mutation in ipairs(MUTATIONS) do
+		print(("%2d. %s  [%s -> %s]"):format(index, mutation[1], mutation[2], table.concat(mutation[3], " ")))
+	end
+	os.exit(0)
+end
+
+if not options.work then
+	local base = (options.dir or os.getenv("TMPDIR") or "/tmp"):gsub("/*$", "")
+	local pipe = assert(io.popen("mktemp -d " .. quoted(base .. "/evenframe-mutant.XXXXXX")))
+	local work = pipe:read("*a"):gsub("%s+$", "")
+	pipe:close()
+	assert(work ~= "", "cannot create a temporary folder under " .. base)
+	local inner = { quoted(LUA), quoted(HERE .. "/mutations.lua"), "--work", '"$WORK"' }
+	if options.only then
+		inner[#inner + 1] = "--only"
+		inner[#inner + 1] = quoted(options.only)
+	end
+	local script = "trap 'rm -rf -- \"$WORK\"' EXIT; trap 'exit 130' INT TERM HUP; " .. table.concat(inner, " ")
+	os.exit(succeeded(os.execute(("WORK=%s sh -c %s"):format(quoted(work), quoted(script)))) and 0 or 1)
+end
+
 local FILES = addonFiles()
-local WORK = options.dir:gsub("/*$", "") .. "/evenframe-mutant"
+local WORK = options.work
 local COPY, OUTPUT = WORK .. "/addon/", WORK .. "/output.txt"
 
 local function freshCopy()
@@ -170,13 +192,6 @@ local function mutate(mutation)
 	end
 	write(COPY .. file, changed)
 	return true
-end
-
-if options.list then
-	for index, mutation in ipairs(MUTATIONS) do
-		print(("%2d. %s  [%s -> %s]"):format(index, mutation[1], mutation[2], table.concat(mutation[3], " ")))
-	end
-	os.exit(0)
 end
 
 freshCopy()
