@@ -19,7 +19,7 @@ end
 
 local OTHER_FILES = { "Evenframe.toc", "README.md", "CHANGELOG.md", ".pkgmeta", ".gitignore", "tools/make_logo.py",
 	"tests/world.lua", "tests/helpers.lua", "tests/run.lua", "tests/mutations.lua" }
-local SUITES = { "cvar", "locale", "language", "profiles", "fog", "image", "night", "tiers", "setup", "machines",
+local SUITES = { "cvar", "locale", "language", "profiles", "fog", "image", "night", "lowsun", "tiers", "setup", "machines",
 	"bench", "panel" }
 
 local SPEC = "%%([%-%+#0]*%d*%.?%d*[dsfgiqx])"

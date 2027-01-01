@@ -1,8 +1,8 @@
 local HERE = (debug.getinfo(1, "S").source:match("^@(.*)/[^/]*$")) or "."
 local H = dofile(HERE .. "/helpers.lua")
 
-local SUITES = { "cvar", "locale", "language", "profiles", "fog", "image", "night", "tiers", "setup", "machines",
-	"bench", "panel" }
+local SUITES = { "cvar", "locale", "language", "profiles", "fog", "image", "night", "lowsun", "tiers", "setup",
+	"machines", "bench", "panel" }
 
 local wanted = {}
 for index = 1, #arg do
