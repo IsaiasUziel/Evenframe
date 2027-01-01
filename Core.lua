@@ -2,7 +2,7 @@ local addonName, ns = ...
 local L = ns.L
 
 ns.name = addonName
-ns.VERSION = "2.1.2"
+ns.VERSION = "2.1.3"
 ns.SCHEMA = 1
 
 local PREFIX = "|cff66ccffEvenframe|r: "

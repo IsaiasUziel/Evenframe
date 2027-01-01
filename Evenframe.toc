@@ -1,9 +1,9 @@
 ## Interface: 16001
 ## Title: Evenframe
-## Notes: Sharp, smooth graphics that fit your computer: profiles, quality tiers, image looks and FPS measurement. Type /ef
-## Notes-esES: Gráficos nítidos y fluidos a la medida de tu equipo: perfiles, niveles de calidad, estilos de imagen y medición de FPS. Escribe /ef
-## Notes-esMX: Gráficos nítidos y fluidos a la medida de tu equipo: perfiles, niveles de calidad, estilos de imagen y medición de FPS. Escribe /ef
-## Version: 2.1.2
+## Notes: Sharp, smooth graphics that fit your computer: profiles, quality tiers, image looks and FPS measurement. Type /evf
+## Notes-esES: Gráficos nítidos y fluidos a la medida de tu equipo: perfiles, niveles de calidad, estilos de imagen y medición de FPS. Escribe /evf
+## Notes-esMX: Gráficos nítidos y fluidos a la medida de tu equipo: perfiles, niveles de calidad, estilos de imagen y medición de FPS. Escribe /evf
+## Version: 2.1.3
 ## Author: IsaiasUziel
 ## X-License: MIT
 ## Category: Graphics
