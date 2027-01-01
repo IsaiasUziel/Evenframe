@@ -1,6 +1,3 @@
--- Evenframe: measurement (/ef measure), A/B comparison (/ef compare), history, addon memory
--- and the FPS counter (/ef fps). The time of every frame comes from the "elapsed" of OnUpdate.
-
 local _, ns = ...
 local L = ns.L
 local Cvar = ns.Cvar
@@ -11,27 +8,22 @@ ns.Bench = Bench
 local MIN_SECONDS, MAX_SECONDS, DEFAULT_SECONDS = 5, 120, 20
 Bench.DEFAULT_SECONDS = DEFAULT_SECONDS
 local COMPARE_WARMUP, COMPARE_MEASURE = 3, 12
-local DRIFT_LIMIT = 0.08 -- 8%: more than that between the first and the last run = heat or scene
+local DRIFT_LIMIT = 0.08
 Bench.DRIFT_LIMIT = DRIFT_LIMIT
 
--- What is noted when each profile starts being measured (to see whether it measured what it
--- should).
 local TRACKED = { "RenderScale", "ResampleQuality", "shadowMode", "shadowSoft", "clusteredShading", "volumeFog",
 	"maxLightDist", "graphicsComputeEffects", "componentTextureLevel", "animFrameSkipLOD" }
 Bench.TRACKED = TRACKED
 local HISTORY_MAX = 20
-local SKIP_FRAMES = 2 -- the first frames after starting usually carry earlier work
+local SKIP_FRAMES = 2
 
 local driver = CreateFrame("Frame")
 local run = nil
 
--- true also while the Lab runs (for everything else it is "a measurement in progress").
 function Bench.IsRunning()
 	return run ~= nil or (ns.Lab ~= nil and ns.Lab.IsRunning())
 end
 
--- During /ef compare or the Lab: the values from before it started (the ones that will be
--- put back at the end).
 function Bench.SavedValues()
 	if run then
 		return run.snapshot
@@ -62,8 +54,6 @@ local function Percent(scale)
 	return math.floor((tonumber(scale) or 1) * 100 + 0.5)
 end
 
--- Average FPS, 1% low (99th percentile of the frame time), median (ms) and % of hitches
--- (frames that take more than twice the median).
 local function Stats(frames)
 	local count = #frames
 	if count < 10 then
@@ -104,26 +94,12 @@ local function Stats(frames)
 end
 Bench.Stats = Stats
 
----------------------------------------------------------------------------
--- What holds the frame rate, other than the computer
---
--- A frame rate that sits at the FPS cap, at the refresh rate of the screen or, with vertical
--- sync on, at a whole fraction of it, says nothing about how fast the computer is: it says
--- the limit was reached. Those measurements must not be read as "the processor is the limit".
----------------------------------------------------------------------------
-
-local PINNED = 0.97 -- within 3% counts as "sitting at" a limit
+local PINNED = 0.97
 
 local function VerticalSync()
-	-- Read only: the addon never writes vsync.
 	return Cvar.Equal(Cvar.Read("vsync"), "1")
 end
 
--- Returns the kind of limit and its value in fps, or nil when nothing holds the frame rate:
---   "refresh"  it reaches the refresh rate of the screen
---   "cap"      it sits at the FPS cap in force (cap: that cap, nil when there is none)
---   "vsync"    vertical sync holds it at a whole fraction of the refresh rate
--- hz: refresh rate to judge against (the chosen one when omitted).
 function Bench.Ceiling(fps, cap, hz)
 	fps = tonumber(fps)
 	if not fps or fps <= 0 then
@@ -148,16 +124,6 @@ function Bench.Ceiling(fps, cap, hz)
 	return nil
 end
 
----------------------------------------------------------------------------
--- Diagnosis of the comparison: least-squares line of the frame time (median, ms) against
--- the megapixels each profile draws.
---   ms = fixed + slope * MP
--- When it fits well and the slope is clear, the cost is per pixel (the scale rules).
--- Only when the profiles perform almost the same and the slope is about 0 is the limit the
--- processor or the scene.
----------------------------------------------------------------------------
-
--- points: { { mp = ..., ms = ... }, ... }. nil without at least 3 distinct points.
 function Bench.Fit(points)
 	local n = #points
 	if n < 3 then
@@ -185,8 +151,6 @@ function Bench.Fit(points)
 	return { fixed = my - slope * mx, slope = slope, r2 = r2, n = n, mean = my, spread = high - low }
 end
 
--- Render scale to reach fps: sqrt(((1000/fps) - fixed) / slope / screen MP), within the game's
--- limits. Returns the scale and a note ("ok", "unreachable", "minimum", "spare", "nodata").
 function Bench.ScaleFor(fps, fit, screenMP)
 	local budget = 1000 / fps
 	if not fit or not screenMP or screenMP <= 0 or fit.slope <= 0 then
@@ -228,21 +192,14 @@ local function ScreenMP()
 	return w * h / 1000000
 end
 
--- The slope limits were found on slow frames (40 ms and more). They are kept as they are
--- from REFERENCE_MS up and shrink in proportion below it: on a computer that draws a frame
--- in 8 ms, a slope of half a millisecond per megapixel already matters.
 local REFERENCE_MS = 40
-local SLOPE_FLAT, SLOPE_CLEAR = 1, 2 -- ms per megapixel at REFERENCE_MS or slower
-local SPREAD_SHARE = 0.05 -- profiles within 5% of the mean frame time perform "the same"
+local SLOPE_FLAT, SLOPE_CLEAR = 1, 2
+local SPREAD_SHARE = 0.05
 
 local function Relative(limit, mean)
 	return limit * math.min(1, mean / REFERENCE_MS)
 end
 
--- Returns the diagnosis (a table) with its text lines. cap: cap of the profile in use.
--- drift: (last - first) / first of the profile repeated at the end (nil without one).
--- ceiling: { kind, value } when every profile sat at the same limit (see Bench.Ceiling).
--- Numbers are only given when the line makes sense: positive slope, R2 >= 0.7 and no drift.
 function Bench.Diagnose(points, screenMP, cap, drift, ceiling)
 	local fit = Bench.Fit(points)
 	if not fit then
@@ -316,7 +273,6 @@ local function FinishMeasure(finished)
 		seconds = finished.seconds, profile = db and db.active or "-", zone = Zone(),
 		scale = CurrentScale(), cap = CurrentCap(),
 	}
-	-- What held the frame rate, if anything ("refresh", "cap" or "vsync") and at how many fps.
 	entry.ceiling, entry.ceilingFps = Bench.Ceiling(stats.fps, entry.cap, finished.hz)
 	if db then
 		db.history[#db.history + 1] = entry
@@ -351,7 +307,6 @@ local function FinishMeasure(finished)
 	end
 end
 
--- Values in force of the tracked CVars (the ones that exist).
 local function Effective()
 	local values = {}
 	for _, name in ipairs(TRACKED) do
@@ -366,7 +321,6 @@ local function Effective()
 end
 Bench.Effective = Effective
 
--- Differences between what was measured and what the profile (with its savings) wants.
 local function Mismatches(profile, values)
 	local wanted = ns.Profiles.ExpectedValues(profile)
 	local list = {}
@@ -419,7 +373,6 @@ local function FinishCompare(finished)
 			ns.Detail(L.COMPARE_NO_DATA:format(name))
 		end
 	end
-	-- The sharpest one (profile order) that reaches its cap.
 	local best
 	for _, id in ipairs(P.ORDER) do
 		local result = byProfile[id]
@@ -427,7 +380,6 @@ local function FinishCompare(finished)
 			best = id
 		end
 	end
-	-- Drift: the first profile measured again at the end.
 	local drift
 	if first and again and again.stats and again.profile == first.profile and first.stats.median > 0 then
 		drift = (again.stats.median - first.stats.median) / first.stats.median
@@ -450,8 +402,6 @@ local function FinishCompare(finished)
 	elseif fastest then
 		ns.Detail(L.COMPARE_NONE_REACH:format(P.Name(fastest.profile), fastest.fps))
 	end
-	-- Did every profile sit at the refresh rate? Then the screen was the limit, and the line
-	-- below would only be measuring that. (The comparison runs without an FPS cap.)
 	local ceiling
 	for _, row in ipairs(rows) do
 		local kind, value = Bench.Ceiling(row.fps)
@@ -461,7 +411,6 @@ local function FinishCompare(finished)
 		end
 		ceiling = { kind = kind, value = value }
 	end
-	-- Line of frame time against the megapixels of each profile.
 	local screenMP = ScreenMP()
 	local points = {}
 	for _, row in ipairs(rows) do
@@ -526,7 +475,7 @@ local function Step(elapsed)
 	end
 	if step.kind == "apply" then
 		ns.Profiles.Apply(step.profile, { quiet = true, bench = true })
-		Cvar.Write("useMaxFPS", 0) -- no cap, to see the real headroom of each profile
+		Cvar.Write("useMaxFPS", 0)
 		Advance()
 		return
 	end
@@ -578,7 +527,6 @@ local function Start(newRun)
 	Refresh()
 end
 
--- Seconds of the measurement in progress and seconds elapsed (nil when none is running).
 function Bench.Progress()
 	if run and run.mode == "measure" then
 		return run.seconds, run.t
@@ -586,10 +534,6 @@ function Bench.Progress()
 	return nil
 end
 
--- arg: seconds (text or number; 20 without it). onDone(entry): called when it ends, with
--- the result, or with nil when it was too short or was cancelled. hz: refresh rate to judge
--- the result against when it is not the saved one yet (the first setup). Returns true when
--- it started.
 function Bench.Measure(arg, onDone, hz)
 	if ns.Lab and ns.Lab.IsRunning() then
 		ns.Print(L.LAB_IS_MEASURING)
@@ -627,8 +571,6 @@ function Bench.Compare()
 		ns.Print(L.COMPARE_IN_COMBAT)
 		return
 	end
-	-- First the default profile, then the others and at the end the first one again: when
-	-- the first and the last run disagree, the computer heated up or the scene changed.
 	local P, db = ns.Profiles, ns.db
 	local first = db and P.IsBase(db.base) and db.base or (db and P.IsBase(db.active) and db.active) or "balanced"
 	local order = { first }
@@ -724,15 +666,8 @@ ns.Listen("LOADING_SCREEN_ENABLED", function()
 	end
 end)
 
----------------------------------------------------------------------------
--- Addon memory (/ef memory). Read only: how much Lua memory each addon uses, to see which
--- one weighs most on a computer with little memory. Saved in db.memory (the first 30).
----------------------------------------------------------------------------
-
 local MEMORY_SHOWN, MEMORY_SAVED = 10, 30
 
--- Game functions, checked when used (nil when missing). C_AddOns first; the old globals as
--- a fallback. Memory is a global (GetAddOnMemoryUsage).
 local function MemoryAPI()
 	local C = type(C_AddOns) == "table" and C_AddOns or {}
 	local function Pick(primary, fallback)
@@ -830,10 +765,6 @@ function Bench.Memory()
 	return list
 end
 
----------------------------------------------------------------------------
--- FPS counter (movable; position saved)
----------------------------------------------------------------------------
-
 local overlay
 
 local function SavePosition(frame)
@@ -881,7 +812,6 @@ local function CreateOverlay()
 		frame:SetPoint("TOP", UIParent, "TOP", 0, -40)
 	end
 
-	-- The text changes twice a second at most.
 	local accumulated, frames = 0, 0
 	frame:SetScript("OnUpdate", function(self, elapsed)
 		accumulated = accumulated + (tonumber(elapsed) or 0)

@@ -1,9 +1,3 @@
--- Evenframe: interface pieces (buttons, checkboxes, choice groups, sliders, cards, text
--- field). No libraries and no UIDropDownMenu.
--- The game's templates (UIPanelButtonTemplate, UICheckButtonTemplate, InputBoxTemplate,
--- UIPanelCloseButton) are checked before use; when one is missing, an own version is drawn
--- with plain colour textures.
-
 local _, ns = ...
 local L = ns.L
 
@@ -16,7 +10,6 @@ W.FONT_TEXT = "GameFontHighlight"
 W.FONT_SMALL = "GameFontHighlightSmall"
 W.FONT_MUTED = "GameFontDisableSmall"
 
--- Palette: dark background, sky-blue accent (the colour of the addon name) and green for "active".
 W.C = {
 	bg = { 0.05, 0.06, 0.08, 0.96 },
 	header = { 0.09, 0.11, 0.15, 1 },
@@ -38,13 +31,8 @@ local function Unpack(color, alpha)
 end
 W.Unpack = Unpack
 
----------------------------------------------------------------------------
--- Checked templates
----------------------------------------------------------------------------
-
 local templateCache = {}
 
--- true / false when the client can tell; nil when there is no way to know (it is tried).
 local function TemplateKnown(template)
 	if templateCache[template] ~= nil then
 		return templateCache[template]
@@ -60,8 +48,6 @@ local function TemplateKnown(template)
 	return known
 end
 
--- Creates a frame from a template when it exists; otherwise (or when that fails), without
--- one. Returns the frame and whether it carries the template.
 function W.Create(kind, parent, template, name)
 	if template and TemplateKnown(template) ~= false then
 		local ok, frame = pcall(CreateFrame, kind, name, parent, template)
@@ -73,10 +59,6 @@ function W.Create(kind, parent, template, name)
 	return CreateFrame(kind, name, parent), false
 end
 
----------------------------------------------------------------------------
--- Basics
----------------------------------------------------------------------------
-
 function W.Fill(frame, color, layer, alpha)
 	local texture = frame:CreateTexture(nil, layer or "BACKGROUND")
 	texture:SetAllPoints()
@@ -84,7 +66,6 @@ function W.Fill(frame, color, layer, alpha)
 	return texture
 end
 
--- A 1 px border made of four textures (no BackdropTemplate).
 function W.Border(frame, color, size)
 	size = size or 1
 	local edges = {}
@@ -129,7 +110,6 @@ function W.Text(parent, font, text, width, justify)
 	return fontString
 end
 
--- Text placed at the top left (x, y relative to the parent).
 function W.Label(parent, text, x, y, font, width)
 	local fontString = W.Text(parent, font or W.FONT_HEADING, text, width)
 	fontString:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
@@ -151,8 +131,6 @@ function W.Separator(parent, y, width)
 	return line
 end
 
--- Tooltip with a title line + an explanation (the trade-off of each control).
--- text may be a function that returns the text at the moment it is shown.
 function W.Tooltip(widget, title, text)
 	widget.tipTitle, widget.tipText = title, text
 	if widget.tipHooked then
@@ -190,11 +168,6 @@ function W.Tooltip(widget, title, text)
 	return widget
 end
 
----------------------------------------------------------------------------
--- Buttons
----------------------------------------------------------------------------
-
--- Own flat button: the base of tabs and choice groups, and the fallback of UIPanelButtonTemplate.
 function W.Flat(parent, width, height, text, onClick)
 	local button = CreateFrame("Button", nil, parent)
 	button:SetSize(width, height)
@@ -239,7 +212,6 @@ function W.Flat(parent, width, height, text, onClick)
 	return button
 end
 
--- The game's standard button (UIPanelButtonTemplate); when it is missing, a flat one.
 function W.Button(parent, text, width, onClick, height)
 	height = height or 24
 	local button, templated = W.Create("Button", parent, "UIPanelButtonTemplate")
@@ -280,10 +252,6 @@ function W.CloseButton(parent, onClick)
 	return button
 end
 
----------------------------------------------------------------------------
--- Checkbox
----------------------------------------------------------------------------
-
 function W.Check(parent, label, onClick)
 	local check, templated = W.Create("CheckButton", parent, "UICheckButtonTemplate")
 	check:SetSize(24, 24)
@@ -308,7 +276,6 @@ function W.Check(parent, label, onClick)
 			ns.Guard(onClick, self:GetChecked() and true or false, self)
 		end
 	end
-	-- HookScript keeps the sound of the template.
 	if check.HookScript then
 		check:HookScript("OnClick", Clicked)
 	else
@@ -326,11 +293,6 @@ function W.Check(parent, label, onClick)
 	return check
 end
 
----------------------------------------------------------------------------
--- Choice group (like radio buttons, without a drop-down menu)
----------------------------------------------------------------------------
-
--- options: { { value = ..., text = "...", tip = "..." }, ... }
 function W.Choice(parent, options, width, height, gap, onPick)
 	local group = { buttons = {}, parent = parent, width = width, gap = gap }
 	for index, option in ipairs(options) do
@@ -358,10 +320,6 @@ function W.Choice(parent, options, width, height, gap, onPick)
 	end
 	return group
 end
-
----------------------------------------------------------------------------
--- Profile card
----------------------------------------------------------------------------
 
 function W.Card(parent, width, height, onClick)
 	local card = CreateFrame("Button", nil, parent)
@@ -401,13 +359,6 @@ function W.Card(parent, width, height, onClick)
 	return card
 end
 
----------------------------------------------------------------------------
--- Slider (own Slider with plain colour textures: it does not depend on templates)
----------------------------------------------------------------------------
-
--- opts: label, min, max, step, width, format(v) -> text, left, right (texts at both ends),
--- onChange(v) (only when the player moves it), tip. holderWidth: total width of the piece
--- (bar + value); width + 110 by default.
 function W.Slider(parent, opts)
 	local holder = CreateFrame("Frame", nil, parent)
 	holder:SetSize(opts.holderWidth or (opts.width + 110), 52)
@@ -471,7 +422,6 @@ function W.Slider(parent, opts)
 		self:SetValue(Snap((tonumber(self:GetValue()) or opts.min) + (delta or 0) * opts.step))
 	end)
 
-	-- Sets the value without notifying (when the panel refreshes).
 	function holder.Set(self, value)
 		value = Snap(value)
 		self.updating = true
@@ -486,10 +436,6 @@ function W.Slider(parent, opts)
 	end
 	return holder
 end
-
----------------------------------------------------------------------------
--- Text field
----------------------------------------------------------------------------
 
 function W.EditBox(parent, width, maxLetters)
 	local box, templated = W.Create("EditBox", parent, "InputBoxTemplate")

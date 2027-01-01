@@ -1,6 +1,3 @@
--- First run and the setup window: nothing changes until the player accepts, and going back
--- leaves everything exactly as it was.
-
 local H = ...
 local World, check, eq, scenario = H.World, H.check, H.eq, H.scenario
 
@@ -12,7 +9,6 @@ local function values(w)
 	return out
 end
 
--- The whole setup up to the recommendation. Returns the advice.
 local function measure(w, hz, fps)
 	local Setup = w.ns.Setup
 	if not Setup.IsRunning() then
@@ -40,7 +36,7 @@ scenario("first run: nothing is written until the player accepts", function()
 			count = count + 1
 		end
 		return count
-	end)(), #w.names - 1) -- all but the one this client lacks
+	end)(), #w.names - 1)
 	eq("login: 0 writes", w.totalWrites(), 0)
 	check("login: every CVar as it was", H.deepequal(values(w), before))
 	eq("no profile yet", tostring(db.active) .. tostring(db.base), "nilnil")
@@ -51,7 +47,6 @@ scenario("first run: nothing is written until the player accepts", function()
 	check("the welcome line", w.logHas("nothing has been changed"))
 	eq("the welcome appears once", w.logCount("Welcome."), 1)
 
-	-- Waiting, moving between zones and capitals, opening every tab: still nothing.
 	w.advance(120)
 	w.enterZone(H.CAPITAL)
 	w.enterZone(H.OUTSIDE)
@@ -66,7 +61,6 @@ scenario("first run: nothing is written until the player accepts", function()
 	eq("idle, zones, panel, help and diag: 0 writes", w.totalWrites(), 0)
 	check("still as it was", H.deepequal(values(w), before))
 
-	-- Step 1: the refresh rate is only noted.
 	local frame, ui = Setup.Debug()
 	check("window shown", frame:IsShown())
 	eq("seven refresh rates offered", #ui.hz.buttons, 7)
@@ -81,7 +75,6 @@ scenario("first run: nothing is written until the player accepts", function()
 	Setup.SetHz("144 Hz")
 	eq("with the unit typed too", Setup.State().hz, 144)
 
-	-- Step 2: the measurement changes nothing.
 	w.click(ui.primary)
 	eq("second step", (Setup.Step()), "measure")
 	check("the benchmark runs", ns.Bench.IsRunning())
@@ -103,7 +96,6 @@ scenario("first run: nothing is written until the player accepts", function()
 	eq("still not saved", db.hz .. "/" .. P.Tier() .. "/" .. tostring(db.fpsTarget), "60/light/nil")
 	eq("the measurement is in the history", #db.history, 1)
 
-	-- The player may pick another tier; the window says what was recommended.
 	w.click(ui.tier.buttons[3])
 	eq("another tier picked", Setup.State().tier, "high")
 	check("the recommendation stays visible", tostring(ui.detail:GetText()):find("recommends Medium", 1, true) ~= nil,
@@ -111,7 +103,6 @@ scenario("first run: nothing is written until the player accepts", function()
 	w.click(ui.tier.buttons[2])
 	eq("choosing: 0 writes", w.totalWrites(), 0)
 
-	-- Step 4: accepted. Now it writes.
 	local undo = H.undoCount(w)
 	w.click(ui.primary)
 	eq("fourth step", (Setup.Step()), "keep")
@@ -132,7 +123,6 @@ scenario("first run: nothing is written until the player accepts", function()
 	w.advance(30)
 	eq("kept: it stays", P.Tier() .. "/" .. w.get("graphicsShadowQuality"), "medium/2")
 	check("kept: the summary line", w.logHas("Setup finished"))
-	-- The welcome never comes back.
 	local again = H.Reload(w)
 	again.login()
 	check("next session: no window", not again.ns.Setup.IsRunning())
@@ -174,7 +164,6 @@ scenario("first run: go back and timeout restore everything exactly", function()
 			w.advance(3)
 			check("close: says it stays pending", w.logHas("stays pending"))
 		else
-			-- Kept, and then undone from the panel or /ef undo.
 			Setup.Keep()
 			H.run(w, "undo")
 		end
@@ -186,8 +175,6 @@ scenario("first run: go back and timeout restore everything exactly", function()
 			end
 		end
 		if how == "undo" then
-			-- An ordinary undo keeps the pinned character textures (a tier switch must never
-			-- flip them); everything else is back.
 			table.sort(different)
 			eq("undo: only the pinned textures differ", table.concat(different, ", "),
 				"componenttexturelevel 0 -> 1, raidcomponenttexturelevel 0 -> 1")
@@ -200,7 +187,6 @@ scenario("first run: go back and timeout restore everything exactly", function()
 				.. tostring(db.scaleRelief) .. "/" .. tostring(db.setupDone), "60/light/nil/nil/nil")
 			eq(how .. ": no profile", tostring(db.active) .. tostring(db.base), "nilnil")
 			eq(how .. ": no undo step left behind", H.undoCount(w), 0)
-			-- Nothing applies itself afterwards.
 			w.resetWrites()
 			w.advance(200)
 			w.enterZone(H.CAPITAL)
@@ -208,7 +194,6 @@ scenario("first run: go back and timeout restore everything exactly", function()
 			eq(how .. ": nothing applies itself later", w.totalWrites(), 0)
 		end
 		if how == "back" then
-			-- From the recommendation it can be accepted again, or skipped.
 			check("back: accept again", Setup.Accept())
 			Setup.Keep()
 			eq("back: second time kept", ns.Profiles.Tier() .. "/" .. tostring(db.setupDone), "light/true")
@@ -238,7 +223,6 @@ scenario("first run: skip and choose by hand", function()
 	check("and it writes", w.totalWrites() > 5)
 	w.finalChecks()
 
-	-- Picking a profile by hand while the setup is pending also counts as done.
 	local w2 = World.New({})
 	w2.login()
 	w2.ns.Setup.Cancel()
@@ -251,7 +235,6 @@ scenario("first run: skip and choose by hand", function()
 	check("next session: not offered", not w3.ns.Setup.IsRunning() and w3.logCount("Welcome.") == 0)
 	w3.finalChecks()
 
-	-- Closed and never done: offered again next session, still without writing.
 	local w4 = World.New({})
 	w4.login()
 	w4.ns.Setup.Cancel()
@@ -263,7 +246,6 @@ scenario("first run: skip and choose by hand", function()
 end)
 
 scenario("first run: combat, instances and interruptions", function()
-	-- Logging in during combat or inside an instance: only a hint.
 	local w = World.New({})
 	w.combat = true
 	w.login()
@@ -288,7 +270,6 @@ scenario("first run: combat, instances and interruptions", function()
 	check("outside: opens", w2.ns.Setup.IsRunning())
 	w2.finalChecks()
 
-	-- A loading screen cancels the measurement: back to the first step, nothing written.
 	local w3 = World.New({})
 	local Setup = w3.ns.Setup
 	w3.login()
@@ -302,8 +283,6 @@ scenario("first run: combat, instances and interruptions", function()
 	local _, ui = Setup.Debug()
 	check("the window says it did not finish", tostring(ui.detail:GetText()):find("did not finish", 1, true) ~= nil, ui.detail:GetText())
 	eq("the refresh rate picked is remembered", Setup.State().hz, 144)
-	-- A measurement is only a reading, so a fight that starts meanwhile does not stop it;
-	-- starting one in combat is refused.
 	w3.enterCombat()
 	check("measuring in combat is refused", Setup.Measure() == false)
 	w3.leaveCombat()
@@ -317,13 +296,11 @@ scenario("first run: combat, instances and interruptions", function()
 	w3.leaveCombat()
 	Setup.Cancel()
 	Setup.Start()
-	-- Cancel while measuring.
 	Setup.Measure()
 	H.play(w3, 5, 60)
 	check("cancel while measuring", Setup.StopMeasure())
 	eq("back to the first step", (Setup.Step()), "hz")
 	check("benchmark stopped", not w3.ns.Bench.IsRunning())
-	-- Accepting in combat or inside an instance is refused.
 	measure(w3, 144, 60)
 	w3.enterCombat()
 	check("accept in combat: refused", Setup.Accept() == false)
@@ -332,7 +309,6 @@ scenario("first run: combat, instances and interruptions", function()
 	check("accept inside an instance: refused", Setup.Accept() == false)
 	w3.instance = false
 	eq("nothing written through all of it", w3.totalWrites(), 0)
-	-- The countdown ends in combat: the settings go back when combat ends.
 	local before = values(w3)
 	check("accepted", Setup.Accept())
 	w3.enterCombat()
@@ -340,11 +316,9 @@ scenario("first run: combat, instances and interruptions", function()
 	check("timeout in combat: still the new settings", not H.deepequal(values(w3), before))
 	w3.leaveCombat()
 	check("timeout in combat: back after combat", H.deepequal(values(w3), before))
-	-- While the window is open a profile cannot be picked behind its back.
 	local from = #w3.log + 1
 	w3.slash("sharp")
 	check("profile refused while the setup is open", w3.ns.db.active == nil and w3.logHas("first setup is open", from))
-	-- No setup while a benchmark or the Lab runs.
 	Setup.Cancel()
 	H.run(w3, "balanced")
 	w3.slash("measure 20")
@@ -375,13 +349,11 @@ scenario("setup again: an existing player adapts to another computer", function(
 	eq("preferences stay: fog and look", w.get("graphicsComputeEffects") .. "/" .. H.look(w), "0/" .. H.lookOf(P, "vivid"))
 	eq("caps: 240 Hz", P.Cap("sharp") .. "/" .. P.Cap("performance") .. "/" .. P.Cap("city"), "240/240/240")
 	Setup.Keep()
-	-- The raid settings are the player's own again on this tier.
 	eq("raid settings released", w.get("raidGraphicsViewDistance"), db.backup.raidGraphicsViewDistance)
 	H.run(w, "undo")
 	check("undo: every setting as before the setup", H.deepequal(values(w), before))
 	eq("undo: tier and refresh rate", P.Tier() .. "/" .. db.hz .. "/" .. tostring(db.fpsTarget), "light/144/nil")
 	eq("undo: setup still counts as done", db.setupDone, true)
-	-- From the Options tab.
 	ns.Panel.Show("options")
 	local ui = ns.Panel.Ui("options")
 	w.click(ui.setup)
@@ -418,7 +390,6 @@ scenario("setup: the recommendation", function()
 	eq("a slow cap is not a slow computer: no relief", advise(25, "cap", 25, 60), "light/slow/30/nil/cap")
 	eq("no measurement", tostring(Setup.Advise(nil)), "nil")
 	eq("zero fps", tostring(Setup.Advise(0)), "nil")
-	-- The words.
 	local text = Setup.AdviceText(Setup.Advise(60, "cap", 60, 144))
 	check("cap: says the real limit is unknown", text:find("your own FPS cap (60)", 1, true) and text:find("unknown", 1, true), text)
 	text = Setup.AdviceText(Setup.Advise(72, "vsync", 72, 144))

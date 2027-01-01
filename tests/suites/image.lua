@@ -1,7 +1,3 @@
--- The Image tab: looks (brightness, contrast and gamma as a set), the keep-or-revert trial,
--- and the effect preferences, each of which writes only its own setting and holds through
--- profile changes, capitals and the game re-deriving hidden settings.
-
 local H = ...
 local World, check, eq, near, scenario = H.World, H.check, H.eq, H.near, H.scenario
 local look, lookOf, undoCount, cycle = H.look, H.lookOf, H.undoCount, H.cycle
@@ -12,12 +8,8 @@ local BLOOM, CAM, AA, RQ, RAS = "bloomUserMult", "cameraDistanceMaxZoomFactor", 
 local WD, RAIDWD = "weatherDensity", "RAIDweatherDensity"
 local OWN = { Brightness = "47", Contrast = "58", Gamma = "1.1" }
 
--- Someone who used the addon before looks and effects existed, with an old saved setup whose
--- gamma is 1.2.
 local function veteran(opts)
 	opts = opts or {}
-	-- A window with many pixels, so that Balanced and Performance lower the render scale and
-	-- the resampling choice has something to act on.
 	opts.window = opts.window or { x = 3840, y = 2160 }
 	opts.mutate = function(saved)
 		saved.snapshots[1].cvars.Gamma = "1.2"
@@ -49,7 +41,6 @@ scenario("image: your own brightness, contrast and gamma become the day Custom l
 	end
 	eq("profiles do not write the look", H.pictureWrites(w), 0)
 	eq("the image is the same after 4 profiles", look(w), "47/58/1.1")
-	-- The next session with another gamma set by hand: not adopted a second time.
 	w.raw("Gamma", "1.6")
 	local w2 = H.Reload(w)
 	w2.login()
@@ -93,7 +84,6 @@ scenario("image: effects, their values, profiles, capitals and undo", function()
 	eq("start: sharpening only when resampling", w.get(RAS), "0")
 	local undo0 = undoCount(w)
 
-	-- Edge smoothing
 	for _, value in ipairs({ 0, 1, 2, 1 }) do
 		P.SetAntiAlias(value)
 		w.advance(3)
@@ -112,7 +102,6 @@ scenario("image: effects, their values, profiles, capitals and undo", function()
 	eq("smoothing: holds through profiles and capitals", w.get(AA), "1")
 	eq("smoothing: not rewritten on a profile change", w.count(AA), 0)
 
-	-- Resampling
 	P.SetResample(1)
 	w.advance(3)
 	eq("bilinear: setting", w.get(RQ), "1")
@@ -138,7 +127,6 @@ scenario("image: effects, their values, profiles, capitals and undo", function()
 	w.advance(3)
 	eq("invalid resampling: untouched", w.get(RQ), "3")
 
-	-- Sharpen at 100% too
 	P.SetAlwaysSharpen(true)
 	w.advance(3)
 	eq("sharpen at 100%: setting", w.get(RAS), "1")
@@ -149,7 +137,6 @@ scenario("image: effects, their values, profiles, capitals and undo", function()
 	eq("sharpen at 100% unticked: setting", w.get(RAS), "0")
 	eq("sharpen at 100% unticked: untouched", tostring(db.alwaysSharpen), "nil")
 
-	-- Rain and snow
 	eq("weather untouched: as the game left it", w.get(WD) .. "/" .. w.get(RAIDWD), "2/1")
 	w.resetWrites()
 	cycle(w)
@@ -173,7 +160,6 @@ scenario("image: effects, their values, profiles, capitals and undo", function()
 	cycle(w)
 	eq("automatic weather: no longer written", w.count(WD) + w.count(RAIDWD), 0)
 
-	-- Grey filter on death
 	eq("grey untouched", w.get("ffxDeath") .. w.get("ffxNether"), "11")
 	P.SetNoGrey(true)
 	w.advance(3)
@@ -185,12 +171,11 @@ scenario("image: effects, their values, profiles, capitals and undo", function()
 	w.advance(3)
 	eq("grey back: default values", w.get("ffxDeath") .. w.get("ffxNether"), "11")
 	eq("grey back: untouched", tostring(db.noGrey), "nil")
-	w.raw("ffxDeath", "0") -- the player changes it by hand
+	w.raw("ffxDeath", "0")
 	w.resetWrites()
 	cycle(w)
 	eq("grey back: the addon no longer touches it", w.get("ffxDeath") .. "/" .. w.count("ffxDeath"), "0/0")
 
-	-- Bloom and camera (live sliders)
 	P.SetLive("bloom", 0.4)
 	w.advance(3)
 	eq("bloom: setting", w.get(BLOOM), "0.4")
@@ -215,13 +200,12 @@ scenario("image: effects, their values, profiles, capitals and undo", function()
 	cycle(w)
 	eq("bloom and camera: hold through profiles and capitals", w.get(BLOOM) .. "/" .. w.get(CAM), "0.3/1.8")
 	eq("bloom and camera: not rewritten", w.count(BLOOM) + w.count(CAM), 0)
-	w.raw(BLOOM, "1") -- another addon or /console moves it
+	w.raw(BLOOM, "1")
 	H.run(w, "performance")
 	eq("bloom: the profile puts it back", w.get(BLOOM), "0.3")
 	P.SetLive("nothing", 1)
 	eq("an unknown slider does nothing", w.get(BLOOM), "0.3")
 
-	-- Undoing the discrete changes
 	P.SetAntiAlias(0)
 	w.advance(3)
 	H.run(w, "undo")
@@ -243,7 +227,6 @@ scenario("image: effects, their values, profiles, capitals and undo", function()
 end)
 
 scenario("image: effects are re-asserted after the game re-derives", function()
-	-- A frame after a control is written, the game overwrites the hidden ones (the chosen too).
 	local w = veteran({ cvars = { [WD] = "2", [RAIDWD] = "1" },
 		stomp = { [WD] = "2", [RAIDWD] = "2", [BLOOM] = "1", [AA] = "2", [RQ] = "3", [RAS] = "0", ffxDeath = "1",
 			ffxNether = "1", [CAM] = "2.6" } })
@@ -276,7 +259,6 @@ scenario("image: effects are re-asserted after the game re-derives", function()
 		end
 		w.advance(3)
 		if id == "sharp" then
-			-- At 100% scale the profile does not write the resampling: it stays as the game left it.
 			eq(id .. ": re-asserted (but for the resampling)", all(), "1 3 1 3 3 0 0 0.5 2.2")
 		else
 			eq(id .. ": re-asserted", all(), want)
@@ -303,7 +285,6 @@ scenario("image: effects in combat, paused, while measuring, and under a Lab sav
 	local db = ns.db
 	H.run(w, "balanced")
 
-	-- Combat: stored now, written on leaving it.
 	w.enterCombat()
 	P.SetAntiAlias(0)
 	P.SetLive("bloom", 0.6)
@@ -314,7 +295,6 @@ scenario("image: effects in combat, paused, while measuring, and under a Lab sav
 	w.leaveCombat()
 	eq("combat: written afterwards", w.get(AA) .. "/" .. w.get(BLOOM) .. "/" .. w.get("ffxDeath"), "0/0.6/0")
 
-	-- Not changed while a measurement runs.
 	w.slash("compare")
 	P.SetAntiAlias(2)
 	P.SetWeather(3)
@@ -325,7 +305,6 @@ scenario("image: effects in combat, paused, while measuring, and under a Lab sav
 		.. tostring(db.alwaysSharpen) .. tostring(db.resample), "0niltruenilnil")
 	H.run(w, "stop")
 
-	-- Paused: stored, but not written until a profile is chosen.
 	H.run(w, "restore")
 	eq("paused: no profile", tostring(db.active), "nil")
 	w.resetWrites()
@@ -338,7 +317,6 @@ scenario("image: effects in combat, paused, while measuring, and under a Lab sav
 	H.run(w, "balanced")
 	eq("paused: applied when a profile is chosen", w.get(AA) .. "/" .. w.get(WD), "1/2")
 
-	-- A Lab saving rules over smoothing and resampling; the choice stays underneath.
 	P.SetAntiAlias(2)
 	P.SetWeather("auto")
 	w.advance(3)
@@ -376,7 +354,6 @@ scenario("image: effects in captures, the first touch, and restore", function()
 	local old = db.snapshots[1]
 	H.run(w, "balanced")
 
-	-- The first touch of a slider, undone: back to how it was, and no longer managed.
 	State.Touch("Image settings")
 	P.SetLive("bloom", 0.5)
 	w.advance(3)
@@ -388,7 +365,6 @@ scenario("image: effects in captures, the first touch, and restore", function()
 	cycle(w)
 	eq("after the undo: profiles do not write it", w.count(BLOOM), 0)
 
-	-- A saved setup with effects, changes, and back.
 	P.SetLive("bloom", 0.7)
 	P.SetAntiAlias(1)
 	P.SetWeather(3)
@@ -418,7 +394,6 @@ scenario("image: effects in captures, the first touch, and restore", function()
 	cycle(w)
 	eq("and it holds through profiles", ("%s %s %s %s"):format(w.get(BLOOM), w.get(AA), w.get(WD), w.get("ffxDeath")), "0.7 1 3 0")
 
-	-- An old setup does not quietly undo what was chosen.
 	State.ApplySnapshot(old.id)
 	w.advance(3)
 	eq("old capture: preferences untouched", ("%s/%s/%s/%s"):format(tostring(db.bloom), tostring(db.antialias),
@@ -427,9 +402,7 @@ scenario("image: effects in captures, the first touch, and restore", function()
 		"0.7 1 3 0")
 	check("old capture: its own part is applied (gamma 1.2)", near(w.get("Gamma"), 1.2), w.get("Gamma"))
 
-	-- Restore: what is managed goes back to how it was before the first change; what was
-	-- never touched is not even written.
-	w.raw(CAM, "3.4") -- another addon moves the camera; the backup does not know it
+	w.raw(CAM, "3.4")
 	P.SetLive("camera", 2.0)
 	w.advance(3)
 	eq("the camera's earlier value: the one at its first touch", db.previous[CAM], "2.6")
@@ -445,7 +418,6 @@ scenario("image: effects in captures, the first touch, and restore", function()
 		"0.7 1 3 0")
 	w.finalChecks()
 
-	-- With nothing new touched, restore writes no effect even if something moved them.
 	local w2 = veteran()
 	w2.login()
 	H.run(w2, "balanced")
@@ -459,7 +431,6 @@ scenario("image: effects in captures, the first touch, and restore", function()
 	eq("not managed: nor does undo", H.extraWrites(w2), 0)
 	w2.finalChecks()
 
-	-- A new install: the backup does hold the effects, and it rules on restore.
 	local w3 = H.Installed({})
 	w3.raw(CAM, "3.0")
 	w3.ns.Profiles.SetLive("camera", 1.4)
@@ -504,20 +475,17 @@ scenario("image: /ef look applies at once, with one undo step", function()
 	check("unknown name: lists the looks", w.logHas("Looks: custom, neutral, vivid, night, lowsun", from))
 	w.slash("look")
 	check("/ef look alone: says which one is set", w.logHas("Image look: |cffffd200Custom|r", from))
-	-- Moving a slider with a preset look chosen: it becomes Custom.
 	H.run(w, "look vivid")
 	P.SetPicture("Brightness", 60)
 	w.advance(3)
 	eq("slider: Custom chosen", db.lookDay, "custom")
 	eq("slider: Custom starts from what was on screen", custom(db), "60/65/1")
 	eq("slider: image", look(w), "60/65/1")
-	-- Profiles never touch the look.
 	w.resetWrites()
 	for _, id in ipairs(ORDER) do
 		H.run(w, id)
 	end
 	eq("profiles: 0 writes of brightness, contrast and gamma", H.pictureWrites(w), 0)
-	-- /ef image still works and leaves Neutral chosen.
 	H.run(w, "image")
 	eq("/ef image: neutral", look(w) .. " " .. w.get("ResampleSharpness"), "50/50/1 0.4")
 	eq("/ef image: Neutral look", db.lookDay, "neutral")
@@ -533,7 +501,6 @@ scenario("image: the look trial of the panel (keep, go back, 15 s)", function()
 	eq("active profile", db.active, "balanced")
 	local undo = undoCount(w)
 
-	-- Keep
 	P.TryLook("night")
 	eq("trial: seen at once", look(w), lookOf(P, "night"))
 	check("trial: running", P.TrialActive())
@@ -555,7 +522,6 @@ scenario("image: the look trial of the panel (keep, go back, 15 s)", function()
 	eq("undo what was kept: image from before", look(w), "47/58/1.1")
 	eq("undo what was kept: look from before", db.lookDay, "custom")
 
-	-- Go back by hand
 	undo = undoCount(w)
 	P.TryLook("vivid")
 	eq("trial 2: seen", look(w), lookOf(P, "vivid"))
@@ -567,7 +533,6 @@ scenario("image: the look trial of the panel (keep, go back, 15 s)", function()
 	eq("go back: no undo step", undoCount(w), undo)
 	check("go back: the trial is over", not P.TrialActive() and db.lookTrial == nil)
 
-	-- No answer: it goes back by itself after 15 s.
 	local from = #w.log + 1
 	P.TryLook("lowsun")
 	w.advance(14.5)
@@ -580,7 +545,6 @@ scenario("image: the look trial of the panel (keep, go back, 15 s)", function()
 	eq("15 s: no undo step", undoCount(w), undo)
 	check("15 s: one line in the chat", w.logCount("not confirmed") == 1 and w.logHas("not confirmed", from))
 
-	-- Changing look in the middle of a trial: the count starts again and "before" is still the first.
 	P.TryLook("vivid")
 	w.advance(10)
 	P.TryLook("night")
@@ -598,7 +562,6 @@ scenario("image: the look trial of the panel (keep, go back, 15 s)", function()
 	H.run(w, "undo")
 	eq("and it undoes to before the first", look(w) .. " " .. db.lookDay, "47/58/1.1 custom")
 
-	-- Undo during a trial = go back (it does not spend a step of the stack).
 	undo = undoCount(w)
 	P.TryLook("vivid")
 	H.run(w, "undo")
@@ -606,7 +569,6 @@ scenario("image: the look trial of the panel (keep, go back, 15 s)", function()
 	eq("undo on trial: the stack is not touched", undoCount(w), undo)
 	check("undo on trial: over", not P.TrialActive())
 
-	-- Moving a slider during a trial = keep it and edit Custom.
 	P.TryLook("vivid")
 	w.advance(2)
 	P.SetPicture("Brightness", 60)
@@ -618,7 +580,6 @@ scenario("image: the look trial of the panel (keep, go back, 15 s)", function()
 	w.advance(20)
 	eq("slider on trial: it does not go back by itself", look(w), "60/65/1")
 
-	-- The look already chosen, and Custom, open no countdown.
 	H.run(w, "look vivid")
 	P.TryLook("vivid")
 	check("look already chosen: no countdown", not P.TrialActive())
@@ -627,15 +588,12 @@ scenario("image: the look trial of the panel (keep, go back, 15 s)", function()
 	check("Custom: no countdown", not P.TrialActive())
 	eq("Custom: at once", db.lookDay .. " " .. look(w), "custom 60/65/1")
 
-	-- Choosing, during a trial, the look from before = go back.
 	H.run(w, "look vivid")
 	P.TryLook("night")
 	P.TryLook("vivid")
 	check("choosing the one from before: the trial is over", not P.TrialActive())
 	eq("choosing the one from before: image", look(w), lookOf(P, "vivid"))
 
-	-- A profile change in the middle of a trial touches neither the image nor the trial, and
-	-- its capture stores the image from before.
 	P.TryLook("night")
 	H.run(w, "performance")
 	check("profile mid-trial: it goes on", P.TrialActive())
@@ -647,14 +605,12 @@ scenario("image: the look trial of the panel (keep, go back, 15 s)", function()
 	w.advance(16)
 	eq("and when the time is up it goes back", look(w), lookOf(P, "vivid"))
 
-	-- Saving a setup in the middle of a trial counts as keeping it.
 	P.TryLook("lowsun")
 	w.slash("save mid-trial")
 	check("save on trial: keeps it", not P.TrialActive())
 	eq("save on trial: look", db.lookDay, "lowsun")
 	eq("save on trial: the capture has it", db.snapshots[1].state.image.lookDay, "lowsun")
 
-	-- No look trials while a measurement runs.
 	w.slash("compare")
 	P.TryLook("vivid")
 	check("measuring: no trial opens", not P.TrialActive())
@@ -673,7 +629,6 @@ scenario("image: combat and a reload in the middle of a look trial", function()
 	eq("active profile", db.active, "balanced")
 	local undo = undoCount(w)
 
-	-- In combat a look is applied directly (afterwards), with no countdown.
 	w.enterCombat()
 	P.TryLook("vivid")
 	w.advance(2)
@@ -681,13 +636,11 @@ scenario("image: combat and a reload in the middle of a look trial", function()
 	eq("combat: chosen already", db.lookDay, "vivid")
 	eq("combat: not written yet", look(w), "47/58/1.1")
 	eq("combat: one undo step", undoCount(w), undo + 1)
-	-- And a slider moved afterwards rules over the queued look.
 	P.SetPicture("Gamma", 1.3)
 	w.leaveCombat()
 	eq("combat: afterwards, Custom on top of the look", look(w), "50/65/1.3")
 	eq("combat: look", db.lookDay, "custom")
 
-	-- The countdown ends during a fight: it goes back afterwards.
 	P.TryLook("night")
 	w.enterCombat()
 	w.advance(16)
@@ -696,7 +649,6 @@ scenario("image: combat and a reload in the middle of a look trial", function()
 	w.leaveCombat()
 	eq("end in combat: back afterwards", look(w), "50/65/1.3")
 
-	-- A reload in the middle of a trial: nobody confirmed, the chosen look is back.
 	P.TryLook("lowsun")
 	w.advance(3)
 	eq("before the reload: trial image", look(w), lookOf(P, "lowsun"))
@@ -719,21 +671,18 @@ scenario("image: restore and old captures with the looks", function()
 	local old = db.snapshots[1]
 	H.run(w, "balanced")
 	H.run(w, "look vivid")
-	-- An old setup (gamma 1.2) is applied as it is and becomes your Custom look.
 	State.ApplySnapshot(old.id)
 	w.advance(3)
 	eq("old capture: image", look(w), old.cvars.Brightness + 0 .. "/" .. old.cvars.Contrast + 0 .. "/1.2")
 	eq("old capture: Custom", db.lookDay .. "/" .. db.customDay.Gamma, "custom/1.2")
 	H.run(w, "undo")
 	eq("undo: Vivid is back", db.lookDay .. " " .. look(w), "vivid " .. lookOf(P, "vivid"))
-	-- Restore: the brightness, contrast and gamma of the backup become Custom.
 	H.run(w, "restore")
 	local backupLook = ("%s/%s/%s"):format(tonumber(db.backup.Brightness), tonumber(db.backup.Contrast), tonumber(db.backup.Gamma))
 	eq("restore: image of the backup", look(w), backupLook)
 	eq("restore: Custom", db.lookDay .. "/" .. custom(db), "custom/" .. backupLook)
 	H.run(w, "undo")
 	eq("undo restore: Vivid is back", db.lookDay .. " " .. look(w), "vivid " .. lookOf(P, "vivid"))
-	-- Restore in the middle of a trial: it drops it, and its undo goes back to before the trial.
 	P.TryLook("night")
 	H.run(w, "restore")
 	check("restore on trial: the trial is over", not P.TrialActive())

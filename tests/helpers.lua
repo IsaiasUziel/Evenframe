@@ -1,5 +1,3 @@
--- Evenframe test harness: what the suites share.
-
 local HERE = (debug.getinfo(1, "S").source:match("^@(.*)/[^/]*$")) or "."
 local World = dofile(HERE .. "/world.lua")
 
@@ -9,21 +7,14 @@ H.deepcopy, H.deepequal = World.deepcopy, World.deepequal
 
 H.ORDER = { "sharp", "balanced", "performance", "city" }
 H.TIERS = { "light", "medium", "high" }
--- Effects the addon only manages once the player touches their control.
 H.EXTRAS = { "bloomUserMult", "ffxDeath", "ffxNether", "cameraDistanceMaxZoomFactor" }
 H.CAPITAL, H.OTHER_CAPITAL, H.OUTSIDE = "Stormwind City", "Orgrimmar", "Quiet Meadow"
 
--- A command and the time its deferred work needs.
 function H.run(w, command)
 	w.slash(command)
 	w.advance(3)
 end
 
--- A session of someone who skipped the first setup and picked a profile by hand: the light
--- tier, as on a computer nobody measured. opts: as World.New, plus
---   profile   the profile picked ("balanced" by default; false: none, setup only skipped)
---   tier      a tier picked by hand afterwards
---   hz        refresh rate (/ef hz)
 function H.Installed(opts)
 	opts = opts or {}
 	local w = World.New(opts)
@@ -45,7 +36,6 @@ function H.Installed(opts)
 	return w
 end
 
--- The next session (/reload or a new login): the same saved data and the same CVars.
 function H.Reload(w, opts)
 	opts = opts or {}
 	local saved = World.deepcopy(w.ns.db)
@@ -59,8 +49,6 @@ function H.Reload(w, opts)
 	return again
 end
 
--- An install whose backup was taken before the addon knew the optional effects and the crowd
--- setting: the backup and the captures do not have them (they are never appended later).
 function H.Veteran(opts)
 	opts = opts or {}
 	local first = H.Installed({ cvars = opts.cvars, zone = opts.zone, window = opts.window })
@@ -105,7 +93,6 @@ function H.Veteran(opts)
 	return w
 end
 
--- Brightness / contrast / gamma on screen, and those of a preset look.
 function H.look(w)
 	return ("%s/%s/%s"):format(tostring(tonumber(w.get("Brightness"))), tostring(tonumber(w.get("Contrast"))),
 		tostring(tonumber(w.get("Gamma"))))
@@ -132,7 +119,6 @@ function H.extraWrites(w)
 	return total
 end
 
--- Every profile, then into a capital and out again.
 function H.cycle(w)
 	for _, id in ipairs({ "sharp", "performance", "city", "balanced" }) do
 		H.run(w, id)
@@ -146,12 +132,10 @@ function H.setNight(w, night)
 	w.hour, w.minute = night and 22 or 13, 30
 end
 
--- Frames drawn at a steady rate for some seconds (the benchmark measures them).
 function H.play(w, seconds, fps)
 	w.frames_for(seconds, 1 / fps)
 end
 
--- Reads a file of the repository.
 function H.read(path)
 	local file = assert(io.open(H.ROOT .. path, "rb"))
 	local text = file:read("*a")
@@ -159,7 +143,6 @@ function H.read(path)
 	return text
 end
 
--- Reads a file of the addon (the same place, unless a changed copy of the addon is under test).
 function H.readAddon(path)
 	local file = assert(io.open(World.ADDON.dir .. path, "rb"))
 	local text = file:read("*a")
@@ -167,7 +150,6 @@ function H.readAddon(path)
 	return text
 end
 
--- Every Lua file the .toc loads, in order.
 function H.sources()
 	return (World.tocFiles())
 end

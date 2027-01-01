@@ -1,7 +1,3 @@
--- Evenframe panel, Lab page: tests settings one at a time (current value, cheaper value,
--- current value again) and lets the player keep the ones that pay off as a layer on top of
--- every profile.
-
 local _, ns = ...
 local W, L, Panel = ns.W, ns.L, ns.Panel
 
@@ -19,7 +15,6 @@ local COLUMNS = {
 	{ titleKey = "LABP_COL_VISUAL", x = 320, width = 132, justify = "LEFT" },
 }
 
--- A text that may take up to "lines" lines (when the client supports it).
 local function Lines(fontString, lines)
 	if fontString.SetWordWrap then
 		fontString:SetWordWrap(true)
@@ -84,7 +79,6 @@ local function Build(page)
 	for index = 1, #Lab.CANDIDATES do
 		local y = -110 - (index - 1) * ROW_HEIGHT
 		local row = {}
-		-- The row area (without the tick and the button): a tooltip with the whole text.
 		row.hover = CreateFrame("Frame", nil, page)
 		row.hover:SetSize(REPEAT_X - 26, ROW_HEIGHT)
 		row.hover:SetPoint("TOPLEFT", page, "TOPLEFT", 24, y)
@@ -135,7 +129,6 @@ local function Build(page)
 	end)
 	W.Place(ui.clear, page, 178, -336)
 	W.Tooltip(ui.clear, L.LABP_CLEAR, L.LABP_CLEAR_TIP)
-	-- Active and skipped can take several lines: each one goes under the previous one.
 	ui.active = Lines(W.Text(page, W.FONT_SMALL, nil, INNER), 3)
 	ui.active:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -366)
 	ui.skipped = Lines(W.Text(page, W.FONT_MUTED, nil, INNER), 2)
@@ -163,7 +156,6 @@ local function Refresh(ui)
 		if lab then
 			local text = L.LABP_SUMMARY:format(Panel.When(lab.t), tostring(lab.zone or "?"), P.Name(lab.profile),
 				Panel.Percent(lab.scale), tonumber(lab.baseMs) or 0, lab.partial and (", " .. RED .. L.LABP_PARTIAL .. "|r") or "")
-			-- At the refresh rate the screen was the limit, so no saving could show.
 			if tonumber(lab.atRefresh) then
 				text = text .. "\n" .. GOLD .. L.LABP_AT_REFRESH:format(lab.atRefresh) .. "|r"
 			end
@@ -198,7 +190,7 @@ local function Refresh(ui)
 			for column = 2, #COLUMNS do
 				local text = texts[column]
 				if not reliable then
-					text = GREY .. text .. "|r" -- unreliable: the whole row in grey
+					text = GREY .. text .. "|r"
 				elseif column == 4 and result.auto then
 					text = GREEN .. text .. "|r"
 				end
@@ -222,7 +214,6 @@ local function Refresh(ui)
 	end
 	ui.apply:SetUsable(#results > 0 and not running)
 	ui.clear:SetUsable(P.OverrideCount() > 0 and not running)
-	-- Short labels ("Soft shadows 0") so that they fit.
 	local active = {}
 	for _, name in ipairs(P.OverrideNames()) do
 		active[#active + 1] = ("%s %s"):format(Lab.Label(name), Cvar.Text(db.overrides[name]))
@@ -230,7 +221,6 @@ local function Refresh(ui)
 	ui.active:SetText(L.LABP_ACTIVE:format(#active > 0 and table.concat(active, ", ") or L.OVERRIDES_NONE))
 	local skipped = db.lab and db.lab.skipped or {}
 	if not running and #skipped > 0 then
-		-- Grouped by reason, so that it fits in two or three lines.
 		local reasons, byReason = {}, {}
 		for _, entry in ipairs(skipped) do
 			local reason = Lab.SkipReason(entry)

@@ -1,10 +1,6 @@
--- The first setup on different computers: screens of 60, 144 and 240 Hz with a slow, a
--- medium and a fast machine, and machines held back by a cap or by vertical sync.
-
 local H = ...
 local World, check, eq, scenario = H.World, H.check, H.eq, H.scenario
 
--- The rule, written here on its own: a whole number of refreshes per frame.
 local function capFor(hz, target)
 	return math.floor(hz / math.max(1, math.floor(hz / target + 0.5)))
 end
@@ -20,7 +16,6 @@ local SCREENS = {
 	{ hz = 240, window = { x = 3840, y = 2160 } },
 }
 local LIGHT_TARGETS = { sharp = 50, balanced = 50, performance = 35, city = 35 }
--- Render scale of the light tier on each screen: sharp, balanced, performance, city.
 local LIGHT_SCALES = {
 	[60] = { 1, 1, 1, 1 },
 	[144] = { 1, 1, 0.85, 1 },
@@ -63,7 +58,6 @@ for _, screen in ipairs(SCREENS) do
 			eq("refresh rate saved", db.hz, screen.hz)
 			eq("first profile", db.active, "balanced")
 
-			-- Caps: hz / n, from the fixed targets on light and from the measurement above it.
 			local target = advice.target
 			for _, id in ipairs(H.ORDER) do
 				local want
@@ -84,7 +78,6 @@ for _, screen in ipairs(SCREENS) do
 				check("Performance never capped under Sharp", P.Cap("performance") >= P.Cap("sharp"))
 			end
 
-			-- Every profile: the cap and the scale really written.
 			for index, id in ipairs(H.ORDER) do
 				H.run(w, id)
 				eq(id .. ": cap written", w.get("maxFPS") .. "/" .. w.get("useMaxFPS"), P.Cap(id) .. "/1")
@@ -104,7 +97,6 @@ for _, screen in ipairs(SCREENS) do
 			else
 				eq(machine.tier .. ": character textures as the player had them", w.get("componentTextureLevel"), "0")
 			end
-			-- The benchmark afterwards judges against the new refresh rate.
 			H.run(w, "balanced")
 			w.slash("measure 5")
 			H.play(w, 6, P.Cap("balanced"))
@@ -118,7 +110,6 @@ for _, screen in ipairs(SCREENS) do
 end
 
 scenario("machines: a cap or vertical sync is not mistaken for a slow computer", function()
-	-- The player already capped the game at 60 on a 144 Hz screen.
 	local w = World.New({ vsync = "0", cvars = { maxFPS = "60", useMaxFPS = "1" } })
 	local Setup = w.ns.Setup
 	w.login()
@@ -134,7 +125,6 @@ scenario("machines: a cap or vertical sync is not mistaken for a slow computer",
 		~= nil, ui.body:GetText())
 	check("chat: at the cap, with headroom", w.logHas("It sits at the cap (60 fps): there is headroom."))
 	eq("no relief from a capped measurement", tostring(advice.relief), "nil")
-	-- They know better: they pick High themselves.
 	Setup.Choose("high")
 	Setup.Accept()
 	Setup.Keep()
@@ -142,7 +132,6 @@ scenario("machines: a cap or vertical sync is not mistaken for a slow computer",
 	eq("the target is the measured one", w.ns.db.fpsTarget, 60)
 	w.finalChecks()
 
-	-- Vertical sync at half the refresh rate.
 	local w2 = World.New({ vsync = "1" })
 	local Setup2 = w2.ns.Setup
 	w2.login()
@@ -158,7 +147,6 @@ scenario("machines: a cap or vertical sync is not mistaken for a slow computer",
 	eq("vsync never written", w2.get("vsync") .. w2.count("vsync"), "10")
 	w2.finalChecks()
 
-	-- Without vertical sync the same 72 fps is just the speed of the computer.
 	local w3 = World.New({ vsync = "0" })
 	w3.login()
 	w3.ns.Setup.SetHz(144)
@@ -168,7 +156,6 @@ scenario("machines: a cap or vertical sync is not mistaken for a slow computer",
 	eq("no vsync: no limit noted", tostring(w3.ns.Setup.State().advice.limited), "nil")
 	w3.finalChecks()
 
-	-- A client that has no vsync CVar at all.
 	local w4 = World.New({})
 	w4.login()
 	eq("no vsync CVar: nothing held it", tostring((w4.ns.Bench.Ceiling(72, nil, 144))), "nil")

@@ -1,16 +1,9 @@
--- Measuring: the plain measurement, Compare with its diagnosis, and the Lab. The limits that
--- decide a verdict are shares of the frame time; on slow frames (40 ms and more) they give
--- exactly what fixed limits in milliseconds used to give, which is checked against those
--- fixed rules written out here.
-
 local H = ...
 local World, check, eq, near, scenario = H.World, H.check, H.eq, H.near, H.scenario
 
 local BIG = { x = 3840, y = 2160 }
 local BIG_MP = BIG.x * BIG.y / 1000000
 
--- Frames drawn for some seconds, each one as long as cost() says (milliseconds): how a
--- computer slows down or speeds up with the settings in force.
 local function playCost(w, seconds, cost)
 	local elapsed = 0
 	while elapsed < seconds do
@@ -30,10 +23,6 @@ local function finish(w, running, cost, limit)
 	return guard
 end
 
----------------------------------------------------------------------------
--- The fixed rules the relative ones replace (in milliseconds, as they were)
----------------------------------------------------------------------------
-
 local function fixedLabRule(a1, b, a2, mild)
 	local saving = (a1 + a2) / 2 - b
 	local noise = math.abs(a1 - a2)
@@ -52,7 +41,6 @@ local function fixedDiagnosis(fit, drift)
 	return "mixed"
 end
 
--- Four measurements (megapixels drawn, milliseconds per frame) around a mean frame time.
 local MEGAPIXELS = { 1.5, 2.2, 3.0, 3.7 }
 local JITTERS = { { 0, 0, 0, 0 }, { 0.4, -0.4, 0.4, -0.4 }, { 1.2, -1.2, -1.2, 1.2 }, { 3, -3, -3, 3 }, { -5, 6, -6, 5 } }
 local function points(mean, slope, jitter, factor)
@@ -94,8 +82,6 @@ scenario("bench: the diagnosis gives the verdicts of the fixed limits from 40 ms
 	end
 	check("every case agreed", true)
 
-	-- Below 40 ms the limits shrink with the frame: the same measurements, all of them faster
-	-- by the same factor, get the same verdict.
 	local scaled = 0
 	for _, slope in ipairs({ -0.5, 0, 0.9, 1.01, 1.99, 2.01, 6 }) do
 		for _, jitter in ipairs(JITTERS) do
@@ -108,13 +94,10 @@ scenario("bench: the diagnosis gives the verdicts of the fixed limits from 40 ms
 		end
 	end
 	check("scaled cases", scaled == 7 * #JITTERS * 4, scaled)
-	-- What that buys: on a fast computer a cost per pixel is seen, where a limit fixed in
-	-- milliseconds saw nothing.
 	local fast = points(8, 0.6, JITTERS[1])
 	eq("8 ms frames, 0.6 ms per megapixel: the fixed limits call it the processor", fixedDiagnosis(Bench.Fit(fast)), "cpu")
 	eq("the relative ones see the resolution", Bench.Diagnose(fast, 3.7, 120).kind, "pixel")
 
-	-- The words of each verdict.
 	local function line(list, drift, ceiling)
 		return Bench.Diagnose(list, 3.7, 50, drift, ceiling).lines[1]
 	end
@@ -165,13 +148,11 @@ scenario("bench: the Lab ticks the savings the fixed limit ticked from 40 ms per
 	check("a good share of them ticked, and a good share not", ticked > 100 and ticked < compared - 100, ticked)
 	check("every case agreed", true)
 
-	-- The limit itself.
 	for _, case in ipairs({ { 40, 1 }, { 50, 1 }, { 75, 1 }, { 200, 1 }, { 20, 0.5 }, { 10, 0.25 }, { 8, 0.2 }, { 4, 0.1 } }) do
 		check(("a saving is worth it from %s ms on %s ms frames"):format(case[2], case[1]), near(Lab.Worth(case[1]), case[2]),
 			Lab.Worth(case[1]))
 	end
 	eq("no frame time known: the fixed millisecond", Lab.Worth(nil) .. "/" .. Lab.Worth(0) .. "/" .. Lab.Worth("x"), "1/1/1")
-	-- Below 40 ms the same run, faster by the same factor, gets the same tick.
 	for _, factor in ipairs({ 0.5, 0.2, 0.1 }) do
 		for _, saving in ipairs({ 0.5, 0.99, 1.01, 2 }) do
 			for _, noise in ipairs({ 0, 0.49, 0.51 }) do
@@ -181,7 +162,6 @@ scenario("bench: the Lab ticks the savings the fixed limit ticked from 40 ms per
 			end
 		end
 	end
-	-- What that buys: 0.3 ms out of an 8 ms frame is ticked; a fixed millisecond never would.
 	local _, _, fast = Lab.Evaluate(8, 7.7, 8, true)
 	eq("0.3 ms saved on 8 ms frames", tostring(fast) .. "/" .. tostring(fixedLabRule(8, 7.7, 8, true)), "true/false")
 	eq("never ticked when it is not a mild change", select(3, Lab.Evaluate(50, 40, 50, false)), false)
@@ -192,10 +172,6 @@ scenario("bench: the Lab ticks the savings the fixed limit ticked from 40 ms per
 	check("fps gained", near(Lab.FpsGain(50, 10), 5) and Lab.FpsGain(50, 50) == nil and Lab.FpsGain(nil, 1) == nil)
 	w.finalChecks()
 end)
-
----------------------------------------------------------------------------
--- The plain measurement
----------------------------------------------------------------------------
 
 scenario("bench: /ef measure", function()
 	local w = H.Installed({})
@@ -231,7 +207,6 @@ scenario("bench: /ef measure", function()
 	check("result in the chat", w.logHas("Result (20 s, Quiet Meadow, Balanced, scale 100%):", from)
 		and w.logHas("40.0 fps on average, 1% low 40 fps, median 25.0 ms, hitches 0.0%.", from))
 
-	-- Seconds: within 5 and 120, and a number.
 	for _, case in ipairs({ { "5", 5 }, { "2", 5 }, { "500", 120 }, { "7.6", 8 } }) do
 		from = #w.log + 1
 		w.slash("measure " .. case[1])
@@ -248,7 +223,6 @@ scenario("bench: /ef measure", function()
 	H.run(w, "stop")
 	check("nothing to stop", w.logHas("No measurement is running.", from))
 
-	-- A loading screen cancels it; a fight does not.
 	w.slash("measure 10")
 	H.play(w, 3, 40)
 	from = #w.log + 1
@@ -265,14 +239,12 @@ scenario("bench: /ef measure", function()
 	check("and it finishes", not Bench.IsRunning())
 	eq("two entries", #db.history, 2)
 
-	-- Too few frames.
 	from = #w.log + 1
 	w.slash("measure 5")
 	w.frames_for(12, 3)
 	check("too few frames: said, and no entry", w.logHas("Measurement too short or without enough frames", from)
 		and #db.history == 2 and not Bench.IsRunning())
 
-	-- Hitches are counted.
 	w.slash("measure 10")
 	for _ = 1, 10 do
 		H.play(w, 0.9, 50)
@@ -293,7 +265,6 @@ scenario("bench: /ef measure", function()
 	check("many hitches: advice", db.history[#db.history].stutter > 5 and w.logHas("Quite a few hitches"),
 		db.history[#db.history].stutter)
 
-	-- The history keeps the latest ones.
 	from = #w.log + 1
 	H.run(w, "history")
 	check("history lists them", w.logHas("Latest measurements (most recent last):", from)
@@ -304,7 +275,6 @@ scenario("bench: /ef measure", function()
 	end
 	eq("never more than 20 entries", #db.history, 20)
 
-	-- At the refresh rate of the screen, and at the cap: said in plain words.
 	H.run(w, "cap off")
 	from = #w.log + 1
 	w.slash("measure 5")
@@ -325,10 +295,6 @@ scenario("bench: /ef measure", function()
 	eq("no ceiling noted", tostring(db.last.ceiling), "nil")
 	w.finalChecks()
 end)
-
----------------------------------------------------------------------------
--- Compare
----------------------------------------------------------------------------
 
 local function scaleOf(w)
 	return tonumber(w.get("RenderScale")) or 1
@@ -395,7 +361,6 @@ scenario("bench: compare interrupted", function()
 	local ns = w.ns
 	local P, Bench, db = ns.Profiles, ns.Bench, ns.db
 	local before = P.Snapshot()
-	-- By the player.
 	w.slash("compare")
 	H.play(w, 25, 30)
 	check("another profile is on while it measures", db.active ~= "balanced" or not H.deepequal(P.Snapshot(), before))
@@ -405,7 +370,6 @@ scenario("bench: compare interrupted", function()
 	check("stopped: settings put back", H.deepequal(P.Snapshot(), before))
 	check("stopped: says so", w.logHas("Your settings are already back.", from))
 	eq("stopped: no result kept", tostring(db.lastCompare), "nil")
-	-- By a fight: the settings go back when it ends.
 	w.slash("compare")
 	H.play(w, 25, 30)
 	from = #w.log + 1
@@ -415,19 +379,16 @@ scenario("bench: compare interrupted", function()
 	check("combat: says the settings come back later", w.logHas("Your settings will be put back when combat ends.", from))
 	w.leaveCombat()
 	check("combat: settings put back afterwards", H.deepequal(P.Snapshot(), before))
-	-- Not started in combat.
 	w.enterCombat()
 	from = #w.log + 1
 	w.slash("compare")
 	check("not started in combat", not Bench.IsRunning())
 	w.leaveCombat()
-	-- By a loading screen.
 	w.slash("compare")
 	H.play(w, 25, 30)
 	w.fire("LOADING_SCREEN_ENABLED")
 	w.advance(5)
 	check("loading screen: cancelled and put back", not Bench.IsRunning() and H.deepequal(P.Snapshot(), before))
-	-- By a restore.
 	w.slash("compare")
 	H.play(w, 25, 30)
 	H.run(w, "restore")
@@ -436,11 +397,6 @@ scenario("bench: compare interrupted", function()
 	w.finalChecks()
 end)
 
----------------------------------------------------------------------------
--- The Lab
----------------------------------------------------------------------------
-
--- A computer where FSR costs 3 ms, volumetric fog 2 ms and far lights 0.4 ms.
 local function labCost(w)
 	local scale = scaleOf(w)
 	local ms = 30 + 2.5 * BIG_MP * scale * scale
@@ -509,7 +465,6 @@ scenario("bench: a full Lab run, its results and applying them", function()
 		and w.logHas("Volumetric fog (1 -> 0): saves 2.0 ms (~+0.9 fps), noise 0.0 ms, |cff33ff99recommended|r", from)
 		and w.logHas("Reflections (3 -> 0): saves 0.0 ms (~+0.0 fps), noise 0.0 ms, |cff999999unreliable|r", from))
 
-	-- The Lab tab shows them; ticking is by setting, not by row text.
 	ns.Panel.Show("lab")
 	local ui = ns.Panel.Ui("lab")
 	local rows = {}
@@ -525,7 +480,6 @@ scenario("bench: a full Lab run, its results and applying them", function()
 	Lab.SetUse("maxLightDist", true)
 	Lab.SetUse("nothing", true)
 
-	-- Apply: one undo step, written on top of the profile, and kept through profile changes.
 	w.resetWrites()
 	from = #w.log + 1
 	w.click(ui.apply)
@@ -539,22 +493,18 @@ scenario("bench: a full Lab run, its results and applying them", function()
 	H.cycle(w)
 	eq("they hold through profiles and capitals", w.get("ResampleQuality") .. "/" .. w.get("volumeFog") .. "/" .. w.get("maxLightDist"),
 		"1/0/1024")
-	-- Unticking one and applying again removes just that one.
 	Lab.SetUse("maxLightDist", false)
 	from = #w.log + 1
 	Lab.ApplySelected()
 	w.advance(3)
 	eq("two left", P.OverrideCount() .. "/" .. w.get("maxLightDist"), "2/2048")
 	check("said", w.logHas("1 removed because you unticked them.", from))
-	-- Undo gives the savings back as they were.
 	H.run(w, "undo")
 	eq("undo: three again", P.OverrideCount() .. "/" .. w.get("maxLightDist"), "3/1024")
-	-- A new run skips what is already saved.
 	from = #w.log + 1
 	runLab(w)
 	check("already saved: skipped", w.logHas("FSR resampling (already saved by the Lab)", from))
 	eq("the savings survive the run", P.OverrideCount() .. "/" .. w.get("volumeFog"), "3/0")
-	-- Remove all of them.
 	ns.Panel.Refresh()
 	from = #w.log + 1
 	w.click(ui.clear)
@@ -573,7 +523,6 @@ scenario("bench: the Lab at the refresh rate, moving, in combat and repeating", 
 	local P, Lab, db = ns.Profiles, ns.Lab, ns.db
 	local before = P.Snapshot()
 
-	-- A computer that reaches the refresh rate: no saving can show, and it says why.
 	local from = #w.log + 1
 	runLab(w, function()
 		return 1000 / 60
@@ -591,7 +540,6 @@ scenario("bench: the Lab at the refresh rate, moving, in combat and repeating", 
 		return not w.logHas("The test ran at your refresh rate", mark)
 	end)())
 
-	-- Moving pauses it; standing still resumes; moving for too long cancels.
 	w.slash("lab")
 	playCost(w, 12, function()
 		return labCost(w)
@@ -617,7 +565,6 @@ scenario("bench: the Lab at the refresh rate, moving, in combat and repeating", 
 	check("moving too long: cancelled", not Lab.IsRunning() and w.logHas("Lab cancelled (you moved for more than 20 s).", from))
 	check("and the settings are back", H.deepequal(P.Snapshot(), before))
 
-	-- Combat cancels it and the settings go back afterwards; it does not start in combat.
 	w.slash("lab")
 	playCost(w, 12, function()
 		return labCost(w)
@@ -634,7 +581,6 @@ scenario("bench: the Lab at the refresh rate, moving, in combat and repeating", 
 	check("not started in combat", not Lab.IsRunning() and w.logHas("Cannot test in combat.", from))
 	w.leaveCombat()
 
-	-- /ef lab stop, a loading screen, and the words of the command.
 	w.slash("lab")
 	playCost(w, 5, function()
 		return labCost(w)
@@ -659,7 +605,6 @@ scenario("bench: the Lab at the refresh rate, moving, in combat and repeating", 
 	w.advance(5)
 	check("loading screen: cancelled and put back", not Lab.IsRunning() and H.deepequal(P.Snapshot(), before))
 
-	-- Repeating one setting updates only its row.
 	runLab(w)
 	local function row(cvar)
 		for _, entry in ipairs(db.lab.results) do
@@ -700,7 +645,6 @@ scenario("bench: the candidates of the Lab", function()
 		.. "shadowMode textureFilteringMode ffxAntiAliasingMode bloomEnable volumeFog maxLightDist reflectionMode")
 	check("found whatever the capitals", Lab.IsCandidate("volumefog") and Lab.IsCandidate("ResampleQuality")
 		and not Lab.IsCandidate("graphicsShadowQuality") and not Lab.IsCandidate(nil))
-	-- The cheap values stay inside what is known to be safe.
 	for _, def in ipairs(Lab.CANDIDATES) do
 		local cheap = type(def.b) == "function" and def.b(2048) or def.b
 		if def.cvar == "ffxAntiAliasingMode" then
@@ -709,7 +653,6 @@ scenario("bench: the candidates of the Lab", function()
 			check("reflections: never 4", cheap ~= 4)
 		end
 	end
-	-- Paused (after a restore) it only measures: started and stopped, everything is as it was.
 	H.run(w, "restore")
 	local paused = w.ns.Profiles.Snapshot()
 	w.slash("lab")
@@ -744,7 +687,6 @@ scenario("bench: the Measure tab", function()
 	w.click(ui.compare)
 	check("the Compare button compares", Bench.IsRunning())
 	H.run(w, "stop")
-	-- The FPS counter.
 	w.click(ui.fps, true)
 	check("counter on", Bench.OverlayShown() and db.overlay and true)
 	H.play(w, 2, 50)
@@ -753,7 +695,6 @@ scenario("bench: the Measure tab", function()
 	H.run(w, "fps")
 	check("/ef fps toggles it", Bench.OverlayShown())
 	H.run(w, "fps")
-	-- Memory.
 	local from = #w.log + 1
 	w.click(ui.memory)
 	check("the memory button reports", #w.log > from - 1)

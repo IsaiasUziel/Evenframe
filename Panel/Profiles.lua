@@ -1,8 +1,3 @@
--- Evenframe panel, Profiles page: the four profile cards, the default profile, the quality
--- tier, the raid option, the automatic modes and a status summary.
--- Layout (y from the top of the page): 0 heading - -20 and -94 cards - -176 default profile
--- -232 tier - -312 raid option - -338 automatic City - -364 dynamic scale - -408 status.
-
 local _, ns = ...
 local W, L, Panel = ns.W, ns.L, ns.Panel
 

@@ -1,5 +1,3 @@
--- The CVar layer: what counts as the same value, what may be written, and what a write reports.
-
 local H = ...
 local World, check, eq, scenario = H.World, H.check, H.eq, H.scenario
 
@@ -12,14 +10,12 @@ scenario("cvar: comparing values", function()
 	local function different(a, b, text)
 		check(("different: %s (%s, %s)"):format(text, tostring(a), tostring(b)), not Cvar.Equal(a, b) and not Cvar.Equal(b, a))
 	end
-	-- Numbers the client gives back with other digits than it was given.
 	same("0.9", "0.89999997615814", "float formatting noise")
 	same(0.9, "0.89999997615814", "number against noisy text")
 	same("0.4", "0.40000000596046", "float formatting noise, 0.4")
 	same("1.25", "1.250000", "trailing zeros")
 	same("0.61", 0.61, "text against number")
 	same("2.6", "2.5999999046326", "float formatting noise, 2.6")
-	-- Whole numbers.
 	same("1", "1.0", "1 and 1.0")
 	same("1", "1.000000", "1 and 1.000000")
 	same(1, "1", "number 1 and text 1")
@@ -29,7 +25,6 @@ scenario("cvar: comparing values", function()
 	different("1", "2", "neighbouring whole numbers")
 	different("0", "1", "off and on")
 	different(3, "4", "neighbouring quality levels")
-	-- Just around the tolerance.
 	eq("tolerance", Cvar.TOLERANCE, 0.0001)
 	same("0.5", "0.50009", "just under the tolerance")
 	same("0.5", "0.49991", "just under the tolerance, below")
@@ -38,7 +33,6 @@ scenario("cvar: comparing values", function()
 	different("0.5", "0.5002", "twice the tolerance")
 	different("0.61", "0.62", "one step of render scale")
 	different("1.2", "1.25", "one step of gamma")
-	-- Text.
 	same("d3d12", "d3d12", "the same text")
 	different("d3d12", "metal", "different text")
 	different("High", "high", "text is compared exactly")
@@ -46,16 +40,13 @@ scenario("cvar: comparing values", function()
 	different("", "0", "empty text is not zero")
 	different("", "1", "empty text is not one")
 	same("", "", "empty against empty")
-	-- Missing values.
 	check("nil equals nil", Cvar.Equal(nil, nil))
 	different(nil, "0", "missing against zero")
 	different(nil, "", "missing against empty")
 	different(nil, 0, "missing against the number zero")
 	different(nil, false, "missing against false")
-	-- Booleans are compared as text.
 	same(true, "true", "true as text")
 	different(true, "1", "true is not 1")
-	-- The text every write uses.
 	eq("text of 1", Cvar.Text(1), "1")
 	eq("text of 0.9", Cvar.Text(0.9), "0.9")
 	eq("text of 0.61", Cvar.Text(0.61), "0.61")
@@ -114,12 +105,10 @@ scenario("cvar: what a write reports", function()
 	eq("bad arguments: failed", Cvar.Write("RenderScale", nil), "failed")
 	eq("bad name: failed", Cvar.Write(nil, 1), "failed")
 
-	-- Renderer options: only with the explicit switch, and only those four.
 	eq("a renderer option without the switch: refused", Cvar.Write("GxCompatOptionalGpuFeatures", 0), "refused")
 	eq("a renderer option with the switch: written", Cvar.Write("GxCompatOptionalGpuFeatures", 0, true), "written")
 	eq("the graphics API even with the switch: refused", Cvar.Write("gxApi", "metal", true), "refused")
 
-	-- What /ef diag can list afterwards.
 	check("diag: missing", ns.diag.missing.volumeFog ~= nil)
 	check("diag: readonly", ns.diag.readonly.shadowSoft ~= nil)
 	check("diag: refused", ns.diag.refused.vsync ~= nil and ns.diag.refused.gxApi ~= nil)
@@ -148,7 +137,6 @@ scenario("cvar: the never-write list", function()
 		check("renderer option closed by default: " .. name, Cvar.Forbidden(name))
 		check("renderer option open with the switch: " .. name, not Cvar.Forbidden(name, true))
 	end
-	-- Nothing the addon manages is on the list, and the list is never among the managed names.
 	local P = w.ns.Profiles
 	local experimental = {}
 	for _, name in ipairs(P.EXPERIMENTAL) do
@@ -170,7 +158,6 @@ scenario("cvar: events and the combat queue", function()
 	end) == true)
 	ns.Listen("TEST_EVENT", function()
 		seen[#seen + 1] = "second"
-		-- A handler added while the event is delivered starts with the next one.
 		if #seen == 2 then
 			ns.Listen("TEST_EVENT", function()
 				seen[#seen + 1] = "third"
@@ -182,7 +169,6 @@ scenario("cvar: events and the combat queue", function()
 	w.fire("TEST_EVENT", 3, 4)
 	eq("a handler added during delivery waits for the next event", seen[#seen], "third")
 	check("an event the client does not know: false, no error", ns.Listen("DIEL_CYCLE_CHANGED", function() end) == false)
-	-- A handler that fails does not stop the others.
 	local after = false
 	ns.Listen("BROKEN_EVENT", function()
 		error("boom")
@@ -196,7 +182,6 @@ scenario("cvar: events and the combat queue", function()
 	check("the failure is reported once", w.logHas("boom") or ns.db.lastError ~= nil)
 	ns.db.lastError = nil
 
-	-- Combat queue.
 	local ran = {}
 	eq("out of combat: runs now", ns.WhenSafe("a", function()
 		ran[#ran + 1] = "a"

@@ -1,7 +1,3 @@
--- Evenframe panel, Measure page: the 20 s measurement, the comparison of the profiles with
--- its diagnosis, the FPS counter, the table of the last results, addon memory and the
--- experimental renderer options.
-
 local _, ns = ...
 local W, L, Panel = ns.W, ns.L, ns.Panel
 
@@ -19,7 +15,6 @@ local COLUMNS = {
 	{ titleKey = "MEA_COL_STUTTER", x = 430, width = 70, justify = "RIGHT" },
 }
 
--- Short form of "scale needed for N fps" in the diagnosis of the last comparison.
 local function ShortScale(fps, scale, note)
 	if note == "unreachable" then
 		return L.MEA_SCALE_UNREACHABLE:format(fps)
@@ -33,7 +28,6 @@ local function ShortScale(fps, scale, note)
 	return L.MEA_SCALE_UNKNOWN:format(fps)
 end
 
--- One or two lines with the diagnosis of a comparison.
 function Panel.FitText(fit)
 	local percent = math.floor((tonumber(fit.r2) or 0) * 100 + 0.5)
 	if fit.kind == "refresh" then
@@ -52,7 +46,6 @@ function Panel.FitText(fit)
 	return L.MEA_FIT_MIXED:format(tonumber(fit.fixed) or 0, tonumber(fit.slope) or 0, percent)
 end
 
--- Tooltip of the last comparison: the values each profile was measured with.
 local function CompareTooltip()
 	local compare = ns.db and ns.db.lastCompare
 	if type(compare) ~= "table" or type(compare.rows) ~= "table" or #compare.rows == 0 then
@@ -132,7 +125,6 @@ local function Build(page)
 	W.Label(page, L.MEA_LAST_COMPARE, 0, -222)
 	ui.compareText = W.Text(page, W.FONT_SMALL, nil, INNER)
 	ui.compareText:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -240)
-	-- Hovering the comparison shows the values each profile was measured with.
 	ui.compareHover = CreateFrame("Frame", nil, page)
 	ui.compareHover:SetSize(INNER, 78)
 	ui.compareHover:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -240)
@@ -141,7 +133,6 @@ local function Build(page)
 
 	W.Separator(page, -322, INNER)
 	W.Label(page, L.MEA_ADVANCED, 0, -332)
-	-- To the right of "Advanced": it only reads, it changes no setting.
 	ui.memory = W.Button(page, L.MEA_MEMORY, 160, function()
 		Bench.Memory()
 	end, 22)
@@ -149,7 +140,7 @@ local function Build(page)
 	W.Tooltip(ui.memory, L.MEA_MEMORY, L.MEA_MEMORY_TIP)
 	ui.experimental = W.Check(page, L.MEA_RENDERER, function(checked, check)
 		if checked then
-			check:SetChecked(false) -- it gets ticked only after confirming
+			check:SetChecked(false)
 			ns.UI.ConfirmExperimental()
 		else
 			ns.Profiles.Experimental("off")
@@ -184,7 +175,6 @@ local function Refresh(ui)
 			shown = shown + 1
 			local fps, cap = tonumber(entry.fps) or 0, tonumber(entry.cap)
 			local fpsText = ("%.1f"):format(fps)
-			-- Green: it reached its limit (the cap, or the refresh rate of the screen).
 			if entry.ceiling or (cap and fps >= cap * 0.97) then
 				fpsText = GREEN .. fpsText .. "|r"
 			elseif cap and fps < cap * 0.85 then
@@ -217,7 +207,7 @@ local function Refresh(ui)
 				text = GREEN .. text .. "|r"
 			end
 			if type(row.warnings) == "table" and #row.warnings > 0 then
-				text = text .. RED .. "!|r" -- measured with other values than expected (see the tooltip)
+				text = text .. RED .. "!|r"
 			end
 			parts[#parts + 1] = text
 		end

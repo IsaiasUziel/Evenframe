@@ -1,8 +1,3 @@
--- Evenframe panel, Options page: refresh rate of the screen, language, minimap button, the
--- first setup and what to do before uninstalling.
--- Layout (y from the top of the page): 0 refresh rate - -20 choices - -50 caps - -84 language
--- -162 minimap button - -206 first setup - -310 uninstalling - -424 other addons.
-
 local _, ns = ...
 local W, L, Panel = ns.W, ns.L, ns.Panel
 
@@ -14,7 +9,6 @@ local function Build(page)
 	local P = ns.Profiles
 	local ui = {}
 
-	-- Refresh rate: the game does not report it, so the player chooses it.
 	local hzLabel = W.Label(page, L.OPT_HZ, 0, 0)
 	local hzHelp = W.Text(page, W.FONT_MUTED, L.OPT_HZ_HELP)
 	hzHelp:SetPoint("LEFT", hzLabel, "RIGHT", 8, 0)
@@ -32,7 +26,6 @@ local function Build(page)
 		P.SetHz(hz)
 	end)
 	ui.hz:Place(0, -20)
-	-- Any other rate: typed here (or with /ef hz <n>).
 	ui.hzCustom = W.EditBox(page, 52, 3)
 	W.Place(ui.hzCustom, page, #P.HZ_CHOICES * (HZ_WIDTH + HZ_GAP) + 8, -19)
 	if ui.hzCustom.SetNumeric then
@@ -51,7 +44,6 @@ local function Build(page)
 	ui.caps = Panel.OneLine(W.Text(page, W.FONT_SMALL, nil, INNER))
 	ui.caps:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -50)
 
-	-- Language: English by default whatever the language of the game.
 	local languageLabel = W.Label(page, L.OPT_LANGUAGE, 0, -84)
 	local languageHelp = W.Text(page, W.FONT_MUTED, L.OPT_LANGUAGE_HELP)
 	languageHelp:SetPoint("LEFT", languageLabel, "RIGHT", 8, 0)
@@ -80,8 +72,6 @@ local function Build(page)
 	W.Place(ui.minimap, page, -2, -162)
 	W.Tooltip(ui.minimap, L.OPT_MINIMAP, L.OPT_MINIMAP_TIP)
 
-	-- First setup: measures this computer and recommends a tier. Run it again after
-	-- changing computer, screen or graphics card.
 	W.Separator(page, -196, INNER)
 	W.Label(page, L.OPT_SETUP, 0, -206)
 	local setupText = W.Text(page, W.FONT_SMALL, L.OPT_SETUP_TEXT, INNER)
@@ -94,7 +84,6 @@ local function Build(page)
 	ui.setupInfo = Panel.OneLine(W.Text(page, W.FONT_SMALL, nil, INNER - 210))
 	ui.setupInfo:SetPoint("LEFT", ui.setup, "RIGHT", 10, 0)
 
-	-- Uninstalling: the game keeps the graphics settings, not the addon.
 	W.Separator(page, -300, INNER)
 	W.Label(page, L.OPT_UNINSTALL, 0, -310)
 	local uninstallText = W.Text(page, W.FONT_SMALL, L.OPT_UNINSTALL_TEXT, INNER)
@@ -128,7 +117,6 @@ local function Refresh(ui)
 
 	local code = ns.Language()
 	ui.language:Set(code)
-	-- The texts already placed keep the language the panel was built in until a reload.
 	ui.languageNote:SetText(ui.builtIn ~= code and (GOLD .. L.OPT_LANGUAGE_PENDING .. "|r")
 		or (GREY .. L.OPT_LANGUAGE_NOTE .. "|r"))
 

@@ -1,7 +1,3 @@
--- Automatic night: another image look when night falls in the game. The client says whether
--- it is day or night in up to three ways (a function, an event, the server clock); every
--- combination a client may offer is tried here.
-
 local H = ...
 local check, eq, scenario = H.check, H.eq, H.scenario
 local look, lookOf, undoCount, setNight = H.look, H.lookOf, H.undoCount, H.setNight
@@ -42,7 +38,6 @@ for _, mode in ipairs(DETECTION) do
 		eq("event registered", Auto.NightStatus().event, mode.event)
 		check("without automatic night nothing checks every minute", not Auto.NightStatus().watching)
 
-		-- Off: nothing happens even when night falls.
 		setNight(w, true)
 		w.fire("DIEL_CYCLE_CHANGED")
 		w.advance(130)
@@ -50,7 +45,6 @@ for _, mode in ipairs(DETECTION) do
 		eq("off: period", P.Period(), "day")
 		setNight(w, false)
 
-		-- Turning it on by day: nothing changes, one undo step.
 		local undo = undoCount(w)
 		H.run(w, "night")
 		eq("on", db.nightAuto, true)
@@ -59,7 +53,6 @@ for _, mode in ipairs(DETECTION) do
 		check("on: the check every minute runs", Auto.NightStatus().watching)
 		undo = undoCount(w)
 
-		-- Day -> night
 		setNight(w, true)
 		if mode.event then
 			w.fire("DIEL_CYCLE_CHANGED", true)
@@ -77,7 +70,6 @@ for _, mode in ipairs(DETECTION) do
 		eq("night: the day slot is not touched", db.lookDay, "custom")
 		check("night: not rewritten every minute", H.pictureWrites(w) == 3, H.pictureWrites(w))
 
-		-- The period you are in is the one you edit.
 		H.run(w, "look vivid")
 		eq("at night: the look goes to the night slot", tostring(db.lookNight) .. "/" .. db.lookDay, "vivid/custom")
 		P.SetPicture("Gamma", 1.4)
@@ -87,7 +79,6 @@ for _, mode in ipairs(DETECTION) do
 		eq("at night: image", look(w), "50/65/1.4")
 		undo = undoCount(w)
 
-		-- Night -> day
 		setNight(w, false)
 		if mode.event then
 			w.fire("DIEL_CYCLE_CHANGED", false)
@@ -103,13 +94,11 @@ for _, mode in ipairs(DETECTION) do
 		w.advance(3)
 		eq("by day: the slider edits the day Custom", db.customDay.Brightness .. "/" .. db.customNight.Brightness, "49/50")
 
-		-- The second night: the night Custom is back.
 		setNight(w, true)
 		w.fire("DIEL_CYCLE_CHANGED")
 		w.advance(62)
 		eq("second night: night Custom", look(w), "50/65/1.4")
 
-		-- /ef diag says where the answer comes from.
 		local from = #w.log + 1
 		H.run(w, "diag")
 		check("diagnosis: source", w.logHas("according to " .. mode.source, from))
@@ -118,7 +107,6 @@ for _, mode in ipairs(DETECTION) do
 		check("diagnosis: IsDayTime", w.logHas("C_DateAndTime.IsDayTime: " .. (({ ok = "night", error = "raises an error",
 			odd = "does not return yes or no" })[mode.opts.dayTime or ""] or "does not exist"), from))
 
-		-- Turning it off at night: the day look is back, with one undo step.
 		undo = undoCount(w)
 		H.run(w, "night")
 		eq("off at night: day look", look(w), "49/58/1.1")
@@ -141,7 +129,6 @@ scenario("night: server hours, and a client with no data", function()
 	end
 	w.finalChecks()
 
-	-- Neither IsDayTime nor GetGameTime: it cannot be known, so nothing ever changes.
 	local w2 = player()
 	w2.login()
 	local night, source = w2.ns.Auto.NightInfo()
@@ -166,7 +153,6 @@ scenario("night: look trials, combat, pause, measuring and logging in", function
 	H.run(w, "night")
 	local undo = undoCount(w)
 
-	-- It does not fight the countdown: night falls in the middle of a trial.
 	P.TryLook("vivid")
 	w.advance(5)
 	setNight(w, true)
@@ -181,7 +167,6 @@ scenario("night: look trials, combat, pause, measuring and logging in", function
 	eq("unconfirmed: the day look did not change", db.lookDay, "custom")
 	eq("no undo steps", undoCount(w), undo)
 
-	-- Keeping in the middle of a transition: the look stays for the period it was chosen in.
 	setNight(w, false)
 	w.fire("DIEL_CYCLE_CHANGED")
 	w.advance(2)
@@ -196,7 +181,6 @@ scenario("night: look trials, combat, pause, measuring and logging in", function
 	eq("but it is night now: night image", look(w), lookOf(P, "night"))
 	undo = undoCount(w)
 
-	-- Combat: the change waits.
 	w.enterCombat()
 	setNight(w, false)
 	w.fire("DIEL_CYCLE_CHANGED")
@@ -206,7 +190,6 @@ scenario("night: look trials, combat, pause, measuring and logging in", function
 	eq("combat: afterwards, the day look", look(w), lookOf(P, "lowsun"))
 	eq("combat: no undo steps", undoCount(w), undo)
 
-	-- A setup saved by day, applied at night, uses the night look.
 	H.run(w, "save by day")
 	local saved = db.snapshots[1]
 	eq("capture: period", saved.state.image.period, "day")
@@ -224,7 +207,6 @@ scenario("night: look trials, combat, pause, measuring and logging in", function
 	w.advance(3)
 	eq("and by day: the day one", look(w), lookOf(P, "lowsun"))
 
-	-- It does not change while a measurement runs; when it ends, it does.
 	undo = undoCount(w)
 	w.slash("compare")
 	w.frames_for(5)
@@ -237,7 +219,6 @@ scenario("night: look trials, combat, pause, measuring and logging in", function
 	eq("measurement over: the night look", look(w), lookOf(P, "night"))
 	eq("measuring: no undo steps", undoCount(w), undo)
 
-	-- Logging in during another period: the right one is set, with no undo step.
 	local w2 = H.Reload(w, { dayTime = "ok", clock = true })
 	setNight(w2, false)
 	w2.login()
@@ -247,7 +228,6 @@ scenario("night: look trials, combat, pause, measuring and logging in", function
 	w2.advance(300)
 	eq("logging in: not rewritten every minute", H.pictureWrites(w2), 3)
 
-	-- Paused (after a restore) nothing changes by itself.
 	H.run(w2, "restore")
 	local paused = look(w2)
 	local writes = H.pictureWrites(w2)
@@ -272,7 +252,6 @@ scenario("night: with it off only the day slot exists", function()
 	eq("off and at night: the day slot is edited", db.lookDay .. "/" .. tostring(db.lookNight) .. "/" .. tostring(db.customNight),
 		"custom/nil/nil")
 	eq("off: day Custom", db.customDay.Gamma, 1.3)
-	-- Undoing the switch even though no setting changes (by day).
 	setNight(w, false)
 	local undo = undoCount(w)
 	H.run(w, "night")
@@ -284,7 +263,6 @@ scenario("night: with it off only the day slot exists", function()
 end)
 
 scenario("night: the period scheduler is the same one for every period", function()
-	-- The scheduler knows periods, not "night": day and night are the two it has today.
 	local w = player({ dayTime = "ok", clock = true })
 	local ns = w.ns
 	local P, Auto = ns.Profiles, ns.Auto

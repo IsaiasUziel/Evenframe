@@ -1,15 +1,3 @@
--- Evenframe: first setup.
--- A small window that fits the addon to the computer it runs on:
---   1. "hz"         the player says the refresh rate of the screen (the game does not report it)
---   2. "measure"    20 s of the usual benchmark, with the settings the player already has
---   3. "recommend"  a quality tier with the reason in plain words; the player may pick another
---   4. "keep"       the tier is applied and a countdown asks whether to keep it; with no
---                   answer everything goes back to how it was
--- Nothing is written before step 4: until then the only thing the addon has done is the
--- backup. "Skip and choose by hand" closes the window without applying anything.
--- It runs again from the panel (Options) and with /ef setup: that is how the addon is
--- adapted to another computer, screen or graphics card.
-
 local _, ns = ...
 local L = ns.L
 
@@ -18,9 +6,7 @@ ns.Setup = Setup
 
 local MEASURE_SECONDS = 20
 local KEEP_SECONDS = 15
--- Frame rate with the player's own settings that earns each tier.
 local HIGH_FPS, MEDIUM_FPS = 80, 40
--- Under this, the Performance profile also lowers its render scale.
 local RELIEF_FPS, STRONG_RELIEF_FPS = 30, 20
 local RELIEF, STRONG_RELIEF = 0.85, 0.75
 local TARGET_MIN = 30
@@ -30,8 +16,6 @@ local INNER = WIDTH - PAD * 2
 Setup.MEASURE_SECONDS, Setup.KEEP_SECONDS = MEASURE_SECONDS, KEEP_SECONDS
 Setup.HIGH_FPS, Setup.MEDIUM_FPS, Setup.RELIEF_FPS = HIGH_FPS, MEDIUM_FPS, RELIEF_FPS
 
--- run: { step, hz, entry (the measurement), advice, tier (the one chosen), before (capture
--- from before applying), wasDone, left (seconds of the countdown), token, note }
 local run = nil
 local token = 0
 local frame, ui
@@ -46,7 +30,6 @@ function Setup.IsRunning()
 	return run ~= nil
 end
 
--- Step in progress and seconds left of its countdown (nil when the window is closed).
 function Setup.Step()
 	if run then
 		return run.step, run.left
@@ -54,23 +37,10 @@ function Setup.Step()
 	return nil
 end
 
--- What the window is working with (for the tests and /ef diag).
 function Setup.State()
 	return run
 end
 
----------------------------------------------------------------------------
--- Recommendation
----------------------------------------------------------------------------
-
--- fps: average of the measurement. ceiling, ceilingFps: what held the frame rate, if
--- anything (see Bench.Ceiling). hz: refresh rate of the screen.
--- Returns { tier, reason, fps, hz, target, relief, limited, limit }:
---   reason   "refresh" (it reached the refresh rate), "fast", "medium" or "slow"
---   target   frame rate the medium and high tiers aim their caps at
---   relief   extra render scale reduction for Performance (only when it measured slow)
---   limited  "cap" or "vsync" when something held the frame rate below the refresh rate, so
---            the real limit of the computer is not known; limit: at how many fps
 function Setup.Advise(fps, ceiling, ceilingFps, hz)
 	fps = tonumber(fps)
 	hz = tonumber(hz) or ns.Profiles.Hz()
@@ -103,7 +73,6 @@ local REASON_KEYS = {
 	slow = "SETUP_REASON_SLOW",
 }
 
--- The recommendation in plain words.
 function Setup.AdviceText(advice)
 	if type(advice) ~= "table" then
 		return ""
@@ -125,10 +94,6 @@ function Setup.AdviceText(advice)
 	end
 	return text
 end
-
----------------------------------------------------------------------------
--- Window
----------------------------------------------------------------------------
 
 local function Show(widget, shown)
 	if shown then
@@ -231,7 +196,6 @@ local function Build()
 		parts.body:SetJustifyV("TOP")
 	end
 
-	-- Refresh rate: the usual ones plus a field for any other.
 	local P = ns.Profiles
 	parts.hzRow = CreateFrame("Frame", nil, f)
 	parts.hzRow:SetSize(INNER, 24)
@@ -317,11 +281,6 @@ local function Close()
 	RefreshPanel()
 end
 
----------------------------------------------------------------------------
--- Steps
----------------------------------------------------------------------------
-
--- Opens the window on its first step. Returns true when it opened.
 function Setup.Start()
 	local db, P = ns.db, ns.Profiles
 	if not db then
@@ -343,7 +302,6 @@ function Setup.Start()
 		ns.Print(L.SETUP_NOT_IN_INSTANCE)
 		return false
 	end
-	-- A look on trial is settled first: its countdown would overlap this one.
 	if P.TrialActive() then
 		P.RevertLook()
 	end
@@ -352,7 +310,6 @@ function Setup.Start()
 	return true
 end
 
--- Refresh rate for this setup. Saved only when the recommendation is accepted.
 function Setup.SetHz(value)
 	if not run or run.step ~= "hz" then
 		return
@@ -405,7 +362,6 @@ local function Measured(mine, entry)
 	RefreshPanel()
 end
 
--- Step 2: the usual benchmark, with the settings the player has right now.
 function Setup.Measure()
 	if not run or run.step ~= "hz" then
 		return false
@@ -437,7 +393,6 @@ function Setup.Measure()
 	return true
 end
 
--- Step 3: the player may pick another tier than the recommended one.
 function Setup.Choose(tier)
 	if not run or run.step ~= "recommend" or not ns.Profiles.IsTier(tier) then
 		return
@@ -462,7 +417,6 @@ local function KeepTick(mine)
 	end)
 end
 
--- Step 4: applies the tier and opens the countdown.
 function Setup.Accept()
 	if not run or run.step ~= "recommend" then
 		return false
@@ -509,7 +463,6 @@ function Setup.Keep()
 	return true
 end
 
--- Back to how everything was before step 4. timeout: nobody answered.
 function Setup.Revert(timeout)
 	if not run or run.step ~= "keep" then
 		return false
@@ -518,7 +471,6 @@ function Setup.Revert(timeout)
 	local before, wasDone = run.before, run.wasDone
 	token = token + 1
 	run.step, run.before, run.left = "recommend", nil, nil
-	-- The undo step stored in step 4 would lead to the same place: it is dropped.
 	local stack = db.undo
 	if type(stack) == "table" and stack[#stack] == before then
 		table.remove(stack)
@@ -529,7 +481,6 @@ function Setup.Revert(timeout)
 		action = L.ACTION_SETUP_BACK,
 		notice = L.COMBAT_UNDO,
 		done = function(summary)
-			-- Restoring a capture counts as a manual pick; this one was not.
 			if not db.active and ns.Auto then
 				ns.Auto.ClearOverride()
 			end
@@ -541,7 +492,6 @@ function Setup.Revert(timeout)
 	return true
 end
 
--- "Skip and choose by hand": nothing is applied and the setup is not offered again.
 function Setup.Skip()
 	if not run or run.step == "keep" or run.step == "measure" then
 		return false
@@ -555,7 +505,6 @@ function Setup.Skip()
 	return true
 end
 
--- "Cancel" while measuring: the measurement stops and the window goes back to its first step.
 function Setup.StopMeasure()
 	if not run or run.step ~= "measure" then
 		return false
@@ -570,8 +519,6 @@ function Setup.StopMeasure()
 	return true
 end
 
--- Closing the window: a measurement in progress stops and a countdown in progress goes back.
--- Nothing stays applied and, when the setup was never finished, it stays pending.
 function Setup.Cancel()
 	if not run then
 		return false
@@ -589,7 +536,6 @@ function Setup.Cancel()
 	return true
 end
 
--- The two buttons of the window.
 function Setup.Primary()
 	if not run then
 		return
@@ -615,8 +561,6 @@ function Setup.Secondary()
 	return Setup.Skip()
 end
 
--- First session: the window opens by itself once. In combat or inside an instance it only
--- says how to open it later.
 function Setup.Offer()
 	local db = ns.db
 	if not db or db.setupDone or run then
@@ -630,9 +574,6 @@ function Setup.Offer()
 	return Setup.Start()
 end
 
--- Entering combat or an instance while it waits for an answer does not cancel anything by
--- itself: the measurement stops on its own rules and the countdown reverts through the
--- combat queue. For the tests: the pieces of the window.
 function Setup.Debug()
 	return frame, ui
 end

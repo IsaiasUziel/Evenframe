@@ -1,7 +1,3 @@
--- The fog preference: full (compute effects on) or minimal (compute effects at 0), the same
--- in every profile and in raids. A player who had set compute effects to 0 by hand before
--- the preference existed keeps that once, as "minimal", and is never switched back.
-
 local H = ...
 local World, check, eq, near, scenario = H.World, H.check, H.eq, H.near, H.scenario
 
@@ -9,8 +5,6 @@ local GCE, RAIDGCE = "graphicsComputeEffects", "raidGraphicsComputeEffects"
 local ORDER = H.ORDER
 local ADOPT_TEXT = "Minimal fog: I kept your setting"
 
--- Someone whose saved data comes from before the fog preference existed (no preference, no
--- adoption mark, captures without it). opts: fog, adopted, active, auto, plus World.New's.
 local function beforeFog(opts)
 	opts = opts or {}
 	local more = {}
@@ -60,14 +54,12 @@ scenario("fog: full by default, the profiles write compute effects 1", function(
 	end
 	eq("full: what the light tier writes", P.ComputeEffects(), 1)
 	eq("full: never rewritten (it was already 1)", w.count(GCE), 0)
-	-- A value that means nothing counts as full.
 	db.fog = "whatever"
 	eq("invalid value = full", P.Fog(), "full")
 	P.Apply("performance", { quiet = true })
 	w.advance(2.5)
 	eq("invalid value: writes 1", w.get(GCE), "1")
 	db.fog = nil
-	-- From 2 (what the game came with) it also goes to 1.
 	w.raw(GCE, "2")
 	P.Apply("sharp", { quiet = true })
 	w.advance(2.5)
@@ -95,7 +87,6 @@ scenario("fog: minimal is 0 in the four profiles and in raids, and outlives ever
 	eq("the active profile does not change", db.active, "balanced")
 	eq("what the profiles write now", P.ComputeEffects(), 0)
 
-	-- The four profiles and automatic City: it stays at 0 and is not rewritten.
 	w.resetWrites()
 	for round = 1, 3 do
 		for _, id in ipairs(ORDER) do
@@ -128,7 +119,6 @@ scenario("fog: minimal is 0 in the four profiles and in raids, and outlives ever
 	eq("minimal: not one rewrite in 13 profiles + 8 automatic changes", w.count(GCE) + w.count(RAIDGCE), 0)
 	check("the other settings did change", w.count("graphicsViewDistance") >= 10, w.count("graphicsViewDistance"))
 
-	-- Back to full.
 	w.resetWrites()
 	H.run(w, "fog full")
 	eq("full: preference", db.fog, "full")
@@ -141,7 +131,6 @@ scenario("fog: minimal is 0 in the four profiles and in raids, and outlives ever
 		eq("full again: 1 with " .. id, w.get(GCE), "1")
 	end
 
-	-- /ef fog toggles; capitals are fine; an odd argument changes nothing.
 	H.run(w, "fog")
 	eq("toggle -> minimal", db.fog .. "/" .. w.get(GCE), "minimal/0")
 	H.run(w, "fog")
@@ -153,15 +142,12 @@ scenario("fog: minimal is 0 in the four profiles and in raids, and outlives ever
 	eq("odd argument: no change", db.fog, "minimal")
 	check("odd argument: explains the usage", w.logHas("Use /ef fog", from))
 
-	-- Choosing what is already chosen adds no step, and puts the setting back if something
-	-- else moved it.
 	local steps = State.UndoCount()
 	w.raw(GCE, "1")
 	H.run(w, "fog minimal")
 	eq("same preference: no new undo step", State.UndoCount(), steps)
 	eq("same preference: the moved setting is put back", w.get(GCE), "0")
 
-	-- Undoing the fog change gives back the preference and the setting.
 	H.run(w, "fog full")
 	eq("before undoing", w.get(GCE), "1")
 	H.run(w, "undo")
@@ -169,7 +155,6 @@ scenario("fog: minimal is 0 in the four profiles and in raids, and outlives ever
 	eq("undo: setting back", w.get(GCE), "0")
 	eq("a capture stores the fog", State.Capture().state.fog, "minimal")
 
-	-- Help and diagnosis.
 	from = #w.log + 1
 	H.run(w, "help")
 	check("help: /ef fog", w.logHas("/ef fog", from))
@@ -206,7 +191,6 @@ scenario("fog: on every tier minimal writes 0 and full writes what the tier asks
 end)
 
 scenario("fog: compute effects at 0 on the first load is adopted as minimal, for good", function()
-	-- 1: nothing changes profile at login (the right profile is already active).
 	local w = beforeFog({ manual = { [GCE] = "0" } })
 	local ns = w.ns
 	eq("the player had set 0 by hand", w.get(GCE), "0")
@@ -235,7 +219,6 @@ scenario("fog: compute effects at 0 on the first load is adopted as minimal, for
 	check("1: backup untouched (still the original value)", db.backup[GCE] == "2", db.backup[GCE])
 	w.finalChecks()
 
-	-- The next session: no second adoption, no notice, still minimal.
 	local w2 = H.Reload(w)
 	w2.resetWrites()
 	w2.login()
@@ -247,8 +230,6 @@ scenario("fog: compute effects at 0 on the first load is adopted as minimal, for
 	eq("1, next session: no rewrites", w2.count(GCE), 0)
 	w2.finalChecks()
 
-	-- 2: ORDER. Logging in inside a capital with another profile active: automatic City
-	-- applies a profile a few seconds later. The setting must have been read before that.
 	w = beforeFog({ manual = { [GCE] = "0" }, zone = H.CAPITAL })
 	w.resetWrites()
 	w.login()
@@ -261,8 +242,6 @@ scenario("fog: compute effects at 0 on the first load is adopted as minimal, for
 	eq("2: one notice", w.logCount(ADOPT_TEXT), 1)
 	w.finalChecks()
 
-	-- 3: ORDER. Automatic City off and an active profile that is not the default one: the
-	-- default profile is applied at login.
 	w = beforeFog({ active = "city", auto = false, manual = { [GCE] = "0" } })
 	w.resetWrites()
 	w.login()
@@ -273,8 +252,6 @@ scenario("fog: compute effects at 0 on the first load is adopted as minimal, for
 	eq("3: never written", w.count(GCE), 0)
 	w.finalChecks()
 
-	-- 4: ORDER by construction. Even if nobody ran the adoption at login (no login event
-	-- here), the first profile built does it before deciding the value.
 	w = beforeFog({ manual = { [GCE] = "0" } })
 	w.fire("ADDON_LOADED", "Evenframe")
 	w.resetWrites()
@@ -284,7 +261,6 @@ scenario("fog: compute effects at 0 on the first load is adopted as minimal, for
 	eq("4: adopted by the first profile", w.ns.db.fog, "minimal")
 	eq("4: still 0", w.get(GCE), "0")
 	eq("4: never written", w.count(GCE), 0)
-	-- And a capture applied before any adoption does not trample it either.
 	w = beforeFog({ manual = { [GCE] = "0" } })
 	w.fire("ADDON_LOADED", "Evenframe")
 	w.resetWrites()
@@ -296,13 +272,11 @@ scenario("fog: compute effects at 0 on the first load is adopted as minimal, for
 end)
 
 scenario("fog: the mark prevents a second adoption", function()
-	-- First load with the setting at 1: full, and marked.
 	local w = beforeFog()
 	w.login()
 	eq("setting at 1: mark", w.ns.db.fogAdopted, true)
 	eq("setting at 1: full", w.ns.Profiles.Fog(), "full")
 	eq("setting at 1: no notice", w.logCount(ADOPT_TEXT), 0)
-	-- Later the player sets 0 by hand and reloads: NOT adopted (the Fog control is for that).
 	local w2 = H.Reload(w, { manual = { [GCE] = "0" } })
 	w2.login()
 	local db = w2.ns.db
@@ -313,7 +287,6 @@ scenario("fog: the mark prevents a second adoption", function()
 	eq("reload with 0: the profile writes 1 (full preference)", w2.get(GCE), "1")
 	w2.finalChecks()
 
-	-- Minimal already chosen and the setting at 1 on load: still minimal, the profile writes 0.
 	w = beforeFog({ fog = "minimal", adopted = true })
 	w.login()
 	eq("stored minimal: kept", w.ns.db.fog, "minimal")
@@ -322,21 +295,18 @@ scenario("fog: the mark prevents a second adoption", function()
 	eq("stored minimal: raid 0", w.get(RAIDGCE), "0")
 	w.finalChecks()
 
-	-- An explicit full preference without the mark, and the setting at 0: the preference rules.
 	w = beforeFog({ fog = "full", manual = { [GCE] = "0" } })
 	w.login()
 	eq("explicit preference: not overridden", w.ns.db.fog, "full")
 	eq("explicit preference: mark set", w.ns.db.fogAdopted, true)
 	eq("explicit preference: no notice", w.logCount(ADOPT_TEXT), 0)
 
-	-- A broken value in the saved data is cleaned on load.
 	w = beforeFog({ fog = "thick", adopted = true })
 	w.login()
 	eq("broken value: cleaned", w.ns.db.fog, nil)
 	eq("broken value: full", w.ns.Profiles.Fog(), "full")
 	w.finalChecks()
 
-	-- Choosing by hand sets the mark too (even with no adoption before).
 	w = beforeFog()
 	w.fire("ADDON_LOADED", "Evenframe")
 	w.ns.Profiles.SetFog("full")
@@ -379,7 +349,6 @@ for _, mode in ipairs({ "sync", "delayed" }) do
 		w.login()
 		local db = ns.db
 		H.run(w, "balanced")
-		-- A Lab saving: no volumetric fog, on top of any profile.
 		P.SetOverrides({ volumeFog = 0 }, { "volumeFog" })
 		w.advance(3)
 		eq("saving active", w.get("volumeFog"), "0")
@@ -402,7 +371,6 @@ for _, mode in ipairs({ "sync", "delayed" }) do
 		eq("full: derived values respected (volumeFogLevel)", w.get("volumeFogLevel"), "1")
 		eq("full: derived values respected (clusteredShading)", w.get("clusteredShading"), "1")
 		eq("full: derived values respected (particulatesEnabled)", w.get("particulatesEnabled"), "1")
-		-- The game set volumeFog to 1; the Lab saving has to win.
 		eq("full: the Lab saving beats the re-derivation", w.get("volumeFog"), "0")
 		eq("full: the shadows of the profile win", w.get("shadowMode") .. "/" .. w.get("shadowSoft"), "0/0")
 		eq("under the saving lies what the game derived", db.overrideBase.volumeFog, "1")
@@ -416,7 +384,6 @@ for _, mode in ipairs({ "sync", "delayed" }) do
 		end
 		eq("nothing left to re-assert", ns.ExpectedCount(), 0)
 
-		-- Without the saving, volumetric fog follows what the game derives.
 		P.ClearOverrides()
 		w.advance(3)
 		eq("no saving: the derived value is back", w.get("volumeFog"), "1")
@@ -425,8 +392,6 @@ for _, mode in ipairs({ "sync", "delayed" }) do
 		H.run(w, "fog full")
 		eq("no saving, full: the game turns it on", w.get("volumeFog"), "1")
 		eq("shadows of the profile to the end", w.get("shadowMode") .. "/" .. w.get("shadowSoft"), "0/0")
-		-- Changing profile with the same preference does not rewrite the control (so nothing
-		-- is re-derived).
 		w.derived = 0
 		w.resetWrites()
 		for _, id in ipairs(ORDER) do
@@ -474,9 +439,8 @@ scenario("fog: undo and saved setups respect it", function()
 	local stored = #db.undo
 	local old = db.snapshots[1]
 	eq("the old setup holds 1 and no fog preference", tostring(old.cvars[GCE]) .. "/" .. tostring(old.state.fog), "1/nil")
-	H.run(w, "fog minimal") -- stacks a new capture (full fog)
+	H.run(w, "fog minimal")
 
-	-- The old saved setup (compute effects 1, gamma 1.2): the fog does not change.
 	w.resetWrites()
 	State.ApplySnapshot(old.id)
 	w.advance(3)
@@ -486,13 +450,12 @@ scenario("fog: undo and saved setups respect it", function()
 	eq("old setup: raid at 0", w.get(RAIDGCE), "0")
 	eq("old setup: the control is not rewritten", w.count(GCE), 0)
 	eq("old setup: what is stored is not touched", old.cvars[GCE], "1")
-	H.run(w, "undo") -- undoes applying the setup (new capture, minimal)
+	H.run(w, "undo")
 	eq("undo the setup: minimal", db.fog .. "/" .. w.get(GCE), "minimal/0")
-	H.run(w, "undo") -- undoes "Minimal fog" (new capture, full)
+	H.run(w, "undo")
 	eq("undo the fog: full", tostring(db.fog) .. "/" .. w.get(GCE), "full/1")
 	eq("the old steps are left", #db.undo, stored)
 
-	-- Old undo steps (no fog, compute effects 1) with the minimal preference.
 	db.fog = "minimal"
 	P.Apply(db.active, { quiet = true })
 	w.advance(3)
@@ -507,7 +470,6 @@ scenario("fog: undo and saved setups respect it", function()
 	eq("old step 2: fog untouched", db.fog .. "/" .. w.get(GCE), "minimal/0")
 	eq("old steps: the control was not rewritten", w.count(GCE) + w.count(RAIDGCE), 0)
 
-	-- An old capture that differs only in compute effects is "the same": nothing to undo.
 	local capture = State.Capture("old")
 	capture.state.fog = nil
 	capture.cvars[GCE], capture.cvars[RAIDGCE] = "1", "1"
@@ -517,7 +479,6 @@ scenario("fog: undo and saved setups respect it", function()
 	check("old capture equal but for the fog: nothing to undo", w.logHas("There are no changes to undo.", from))
 	eq("old capture equal: fog untouched", w.get(GCE), "0")
 
-	-- A new setup stores the fog and gives it back when applied.
 	local saved = State.Save("with minimal fog")
 	eq("new setup: stores the preference", saved.state.fog, "minimal")
 	eq("new setup: stores the value", saved.cvars[GCE], "0")
@@ -527,13 +488,11 @@ scenario("fog: undo and saved setups respect it", function()
 	w.advance(3)
 	eq("new setup: gives back preference and value", db.fog .. "/" .. w.get(GCE), "minimal/0")
 
-	-- Restore: exactly the backup (2), and the preference is kept.
 	H.run(w, "restore")
 	eq("restore: value of the backup", w.get(GCE), db.backup[GCE])
 	eq("restore: value of the backup (2)", w.get(GCE), "2")
 	eq("restore: paused", db.active, nil)
 	eq("restore: the preference is kept", db.fog, "minimal")
-	-- While paused, changing the fog only stores the preference.
 	w.resetWrites()
 	from = #w.log + 1
 	H.run(w, "fog full")
@@ -541,7 +500,6 @@ scenario("fog: undo and saved setups respect it", function()
 	eq("paused: no write", w.totalWrites(), 0)
 	check("paused: says so", w.logHas("is paused", from))
 	H.run(w, "fog minimal")
-	-- Picking a profile stacks the paused state; undoing it gives the pause back as it was (2).
 	H.run(w, "sharp")
 	eq("after the pause, the profile writes the preference", w.get(GCE), "0")
 	H.run(w, "undo")
@@ -562,7 +520,6 @@ scenario("fog: compare and the Lab respect it", function()
 	local from = #w.log + 1
 	w.slash("compare")
 	check("compare: running", Bench.IsRunning())
-	-- The fog is not changed in the middle of a measurement.
 	w.frames_for(10)
 	w.slash("fog full")
 	eq("compare: the fog is not changed halfway", db.fog, "minimal")
@@ -613,13 +570,11 @@ scenario("fog: the control on the Image tab", function()
 	eq("click on Minimal: preference", db.fog, "minimal")
 	eq("click on Minimal: setting", w.get(GCE), "0")
 	eq("click on Minimal: marked", tostring(full.selected) .. "/" .. tostring(minimal.selected), "false/true")
-	-- The Undo button of the tab undoes it.
 	w.click(ui.undo)
 	w.advance(3)
 	eq("Undo: preference", tostring(db.fog), "full")
 	eq("Undo: setting", w.get(GCE), "1")
 	eq("Undo: marked", tostring(full.selected) .. "/" .. tostring(minimal.selected), "true/false")
-	-- By command with the panel open it shows too.
 	H.run(w, "fog minimal")
 	eq("command: marked", tostring(full.selected) .. "/" .. tostring(minimal.selected), "false/true")
 	for _, id in ipairs({ "profiles", "image", "saved", "measure", "lab", "options" }) do

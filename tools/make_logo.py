@@ -1,23 +1,11 @@
 #!/usr/bin/env python3
-"""Draws the Evenframe logo and writes it in the two formats the project uses.
-
-    python3 tools/make_logo.py
-
-    media/logo.png   400 x 400, for the README and the project page
-    media/icon.tga   64 x 64, 32 bits, uncompressed: the texture the game loads
-
-Standard library only. The drawing is a rounded tile, a frame, and four bars of the same
-height at the same distance from each other: frames that arrive at an even pace. Shapes are
-signed distance functions, so the same code draws both sizes with smooth edges. The files
-hold pixels and nothing else: no text chunks, no dates.
-"""
 
 import os
 import struct
 import zlib
 
-TOP = (28, 43, 69)       # tile, upper edge
-BOTTOM = (14, 22, 36)    # tile, lower edge
+TOP = (28, 43, 69)
+BOTTOM = (14, 22, 36)
 FRAME = (234, 242, 255)
 BARS = (102, 204, 255)
 
@@ -85,7 +73,7 @@ def write_tga(path, size, rows):
     header = struct.pack("<BBBHHBHHHHBB", 0, 0, 2, 0, 0, 0, 0, 0, size, size, 32, 8)
     with open(path, "wb") as handle:
         handle.write(header)
-        for row in reversed(rows):  # the first row of the file is the bottom one
+        for row in reversed(rows):
             for index in range(0, len(row), 4):
                 r, g, b, a = row[index:index + 4]
                 handle.write(bytes((b, g, r, a)))

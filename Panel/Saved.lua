@@ -1,13 +1,10 @@
--- Evenframe panel, Saved page: save, apply and delete named setups, undo the last change
--- and restore the settings from before the addon.
-
 local _, ns = ...
 local W, L, Panel = ns.W, ns.L, ns.Panel
 
 local GREEN, GREY = W.HEX_ACTIVE, W.HEX_GREY
 local INNER = Panel.INNER
 local ROW_HEIGHT = 32
-local LIST_HEIGHT = 208 -- six rows and a half: the half row shows that there are more
+local LIST_HEIGHT = 208
 
 local function Build(page)
 	local State = ns.State
@@ -139,7 +136,6 @@ local function Refresh(ui)
 	local list = db.snapshots
 	local count = #list
 
-	-- Proposed name: the date and time (renewed for as long as the player leaves it alone).
 	local focused = ui.name.HasFocus and ui.name:HasFocus()
 	if not focused then
 		local text = ui.name:GetText() or ""

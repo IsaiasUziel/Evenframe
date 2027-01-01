@@ -1,8 +1,3 @@
--- Profiles on the light tier: the character texture setting is written once and never
--- again, crowd detail follows the City profile, and restore gives back what the backup has.
--- (A character texture setting that changes between profiles makes the game rebuild every
--- character on screen: they vanish for a moment. So it is the same in all four.)
-
 local H = ...
 local World, check, eq, near, scenario = H.World, H.check, H.eq, H.near, H.scenario
 
@@ -10,8 +5,6 @@ local CTL, RAIDCTL, CROWD = "componentTextureLevel", "RAIDcomponentTextureLevel"
 local PIN = "1"
 local ORDER = H.ORDER
 
--- Someone who has used the addon for a while. opts.backup: the character texture value in the
--- backup ("1", "0", or false: the backup never had it). Their saved captures carry 0.
 local function veteran(opts)
 	local more = {}
 	for key, value in pairs(opts) do
@@ -57,12 +50,10 @@ scenario("profiles: a long-time player, backup with character textures at 1", fu
 	eq("value pinned on light", P.PinnedTexture(), 1)
 	eq("logging in writes nothing: the value stays as it was left", w.get(CTL) .. "/" .. w.totalWrites(), "0/0")
 
-	-- The first profile applied: a single write, to the pinned value.
 	H.run(w, "balanced")
 	eq("first profile: the pinned value, written once", w.get(CTL) .. "/" .. w.count(CTL), PIN .. "/1")
 	eq("first profile: the raid variant too", w.get(RAIDCTL), PIN)
 
-	-- Going round the four profiles: not one more write.
 	w.resetWrites()
 	for round = 1, 4 do
 		for _, id in ipairs(ORDER) do
@@ -83,14 +74,12 @@ scenario("profiles: a long-time player, backup with character textures at 1", fu
 		w.count("graphicsViewDistance"))
 	check("crowd detail written on every way into and out of City", w.count(CROWD) >= 7, w.count(CROWD))
 
-	-- What Compare takes as right: the pinned value in all four.
 	for _, id in ipairs(ORDER) do
 		eq("expected value, " .. id, P.ExpectedValues(id)[CTL], PIN)
 		eq("expected raid value, " .. id, P.ExpectedValues(id)[RAIDCTL], PIN)
 		eq("expected crowd detail, " .. id, P.ExpectedValues(id)[CROWD], id == "city" and "1" or "0")
 	end
 
-	-- Automatic City: into and out of capitals.
 	H.run(w, "balanced")
 	w.resetWrites()
 	for round = 1, 5 do
@@ -107,7 +96,6 @@ scenario("profiles: a long-time player, backup with character textures at 1", fu
 	eq("0 raid writes in 10 automatic changes", w.count(RAIDCTL), 0)
 	eq("crowd detail written on each automatic change", w.count(CROWD), 10)
 
-	-- Inside an instance (the raid settings are not written) and in combat (it waits).
 	w.instance = true
 	P.Apply("performance", { quiet = true })
 	w.advance(3)
@@ -120,7 +108,6 @@ scenario("profiles: a long-time player, backup with character textures at 1", fu
 	eq("combat: applied on leaving it", db.active, "sharp")
 	eq("0 writes after the instance and the fight", w.count(CTL) + w.count(RAIDCTL), 0)
 
-	-- Undo: the old captures (character textures 0) and the ones made above.
 	w.resetWrites()
 	local steps = 0
 	while State.UndoCount() > 0 and steps < 30 do
@@ -133,7 +120,6 @@ scenario("profiles: a long-time player, backup with character textures at 1", fu
 	eq("0 writes while undoing the whole stack", w.count(CTL) + w.count(RAIDCTL), 0)
 	eq("crowd detail follows the profile of the capture", w.get(CROWD), db.active == "city" and "1" or "0")
 
-	-- A capture made by hand with 0 in both, plus another difference.
 	local capture = State.Capture("test")
 	capture.cvars[CTL], capture.cvars[RAIDCTL], capture.cvars.Gamma = "0", "0", "1.3"
 	db.undo[#db.undo + 1] = capture
@@ -144,7 +130,6 @@ scenario("profiles: a long-time player, backup with character textures at 1", fu
 	eq("raid value after the hand-made capture", w.get(RAIDCTL), PIN)
 	eq("0 writes with the hand-made capture", w.count(CTL) + w.count(RAIDCTL), 0)
 
-	-- The same name in another case (CVar names are not case sensitive).
 	capture = State.Capture("test 2")
 	capture.cvars[CTL], capture.cvars[RAIDCTL] = nil, nil
 	capture.cvars.ComponentTextureLevel, capture.cvars.raidcomponenttexturelevel = "0", "2"
@@ -157,7 +142,6 @@ scenario("profiles: a long-time player, backup with character textures at 1", fu
 	eq("raid value with other capitals", w.get(RAIDCTL), PIN)
 	eq("0 writes with other capitals", w.count(CTL) + w.count(RAIDCTL), 0)
 
-	-- A capture that differs only in the pinned setting is "the same": nothing to undo.
 	capture = State.Capture("only the pinned one")
 	capture.cvars[CTL] = "0"
 	db.undo = { capture }
@@ -173,7 +157,6 @@ scenario("profiles: a long-time player, backup with character textures at 1", fu
 	eq("CaptureValues keeps the rest", out.Gamma, "1")
 	check("CaptureValues fills in crowd detail", out[CROWD] ~= nil)
 
-	-- A setup saved long ago (character textures 0, gamma 1.2).
 	H.run(w, "performance")
 	w.resetWrites()
 	State.ApplySnapshot(db.snapshots[1].id)
@@ -186,7 +169,6 @@ scenario("profiles: a long-time player, backup with character textures at 1", fu
 	local saved = State.Save("new one")
 	eq("a new setup stores the pinned value", saved and saved.cvars[CTL], PIN)
 
-	-- Compare, and the values it notes down.
 	H.run(w, "balanced")
 	local beforeCompare = P.Snapshot()
 	w.resetWrites()
@@ -210,7 +192,6 @@ scenario("profiles: a long-time player, backup with character textures at 1", fu
 	eq("compare: 0 character texture writes", w.count(CTL) + w.count(RAIDCTL), 0)
 	check("compare: settings put back", H.deepequal(P.Snapshot(), beforeCompare))
 
-	-- Measure, diagnosis and help.
 	w.slash("measure 5")
 	w.frames_for(6)
 	check("measure: result in the history", #db.history >= 1)
@@ -220,7 +201,6 @@ scenario("profiles: a long-time player, backup with character textures at 1", fu
 	check("the diagnosis shows the version", w.logHas("v" .. ns.VERSION, from))
 	H.run(w, "help")
 
-	-- The Lab tries settings and puts everything back.
 	local beforeLab = P.Snapshot()
 	w.resetWrites()
 	w.slash("lab")
@@ -236,7 +216,6 @@ scenario("profiles: a long-time player, backup with character textures at 1", fu
 	eq("lab: 0 character texture writes", w.count(CTL) + w.count(RAIDCTL), 0)
 	check("lab: settings put back", H.deepequal(P.Snapshot(), beforeLab))
 
-	-- Restore gives back the backup (here 1, the same as the pinned value).
 	w.resetWrites()
 	H.run(w, "restore")
 	eq("restore: value = backup", w.get(CTL), db.backup[CTL])
@@ -396,7 +375,6 @@ scenario("profiles: names, default profile and pause", function()
 	check("ids only", P.IsProfile("city") and not P.IsProfile("City") and not P.IsProfile(w.ns.Locales.esES.PROFILE_CITY:lower()) and not P.IsProfile(nil))
 	check("base profiles exclude City", P.IsBase("sharp") and P.IsBase("balanced") and P.IsBase("performance") and not P.IsBase("city"))
 	eq("first profile offered", P.FIRST_PROFILE, "balanced")
-	-- The default profile is the one automatic City goes back to.
 	H.run(w, "sharp")
 	P.SetDefault("performance")
 	w.advance(3)
@@ -407,8 +385,6 @@ scenario("profiles: names, default profile and pause", function()
 	eq("back to the default profile", db.active, "performance")
 	P.SetDefault("city")
 	eq("City cannot be the default", db.base, "performance")
-	-- A profile picked by hand inside a capital stays until the player leaves, and becomes
-	-- the default.
 	w.enterZone(H.CAPITAL)
 	H.run(w, "sharp")
 	w.advance(10)
@@ -417,7 +393,6 @@ scenario("profiles: names, default profile and pause", function()
 	eq("outside: the default", db.active, "sharp")
 	w.enterZone(H.CAPITAL)
 	eq("automatic again on the next visit", db.active, "city")
-	-- Automatic City off: it goes back to the default profile and stays there.
 	H.run(w, "auto")
 	check("automatic City off", db.auto == false)
 	eq("off inside a capital: the default profile", db.active, "sharp")
@@ -427,7 +402,6 @@ scenario("profiles: names, default profile and pause", function()
 	H.run(w, "auto")
 	w.advance(5)
 	eq("on again inside a capital: City", db.active, "city")
-	-- Paused (after a restore) nothing is automatic.
 	H.run(w, "restore")
 	eq("paused", db.active, nil)
 	w.resetWrites()
