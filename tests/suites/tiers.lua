@@ -72,7 +72,8 @@ scenario("tiers: every value of every profile", function()
 	end
 end)
 
-scenario("tiers: character textures are pinned per tier and never flip between profiles", function()
+scenario("tiers: character textures never flip between profiles, a change re-bakes every character and can hide the player's own",
+	function()
 	for _, original in ipairs({ "0", "1", "2" }) do
 		local w = H.Installed({ cvars = { componentTextureLevel = original, RAIDcomponentTextureLevel = original } })
 		local ns = w.ns
@@ -109,6 +110,29 @@ scenario("tiers: character textures are pinned per tier and never flip between p
 	H.cycle(w2)
 	eq("client without the CVar: high tier applied", w2.get("graphicsShadowQuality"), "3")
 	w2.finalChecks()
+end)
+
+scenario("tiers: particle density never reaches the value that switches particles off and hides combat warnings", function()
+	for _, secondary in ipairs({ false, true }) do
+		local w = H.Installed({ secondaryLighting = secondary })
+		local P = w.ns.Profiles
+		local lowestInUse = secondary and 0 or 1
+		eq("lowest value in use", P.ParticleLow(), lowestInUse)
+		local lowest = math.huge
+		for _, tier in ipairs(H.TIERS) do
+			H.run(w, "tier " .. tier)
+			for _, id in ipairs(H.ORDER) do
+				H.run(w, id)
+				lowest = math.min(lowest, tonumber(w.get("graphicsParticleDensity")))
+				if tier == "light" then
+					lowest = math.min(lowest, tonumber(w.get("raidGraphicsParticleDensity")))
+				end
+			end
+		end
+		eq("lowest particle density written", lowest, lowestInUse)
+		check("off only where 0 means low", secondary or lowest > P.PARTICLES_OFF_WITHOUT_SECONDARY_LIGHTING)
+		w.finalChecks()
+	end
 end)
 
 scenario("tiers: switching, undo and saved setups", function()

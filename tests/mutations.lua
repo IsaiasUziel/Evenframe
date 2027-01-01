@@ -54,6 +54,8 @@ local MUTATIONS = {
 		"local REFERENCE_MS = 40", "local REFERENCE_MS = 20" },
 	{ "an information line is wider than the page", "Panel/Options.lua", { "panel" },
 		"INNER - 210", "300" },
+	{ "particles can be switched off where that hides combat warnings", "Profiles.lua", { "tiers" },
+		"local PARTICLES_LOW_WITHOUT_SECONDARY_LIGHTING = 1", "local PARTICLES_LOW_WITHOUT_SECONDARY_LIGHTING = 0" },
 }
 
 local options = { dir = os.getenv("TMPDIR") or "/tmp" }

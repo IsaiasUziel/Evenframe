@@ -12,7 +12,7 @@ local SHARPNESS_DEFAULT, SHARPNESS_MIN, SHARPNESS_MAX = 0.4, 0, 2
 P.SHARPNESS_DEFAULT, P.SHARPNESS_MIN, P.SHARPNESS_MAX = SHARPNESS_DEFAULT, SHARPNESS_MIN, SHARPNESS_MAX
 local SCALE_MIN, SCALE_MAX, SCALE_STEP = 0.75, 1.0, 0.05
 local DYNAMIC_MIN = 0.8
-local SHADOW_BROKEN = 1
+local SHADOW_QUALITY_WITHOUT_WORLD_SHADOWS = 1
 
 local HZ_DEFAULT, HZ_MIN, HZ_MAX = 60, 48, 360
 P.HZ_DEFAULT, P.HZ_MIN, P.HZ_MAX = HZ_DEFAULT, HZ_MIN, HZ_MAX
@@ -488,8 +488,15 @@ function P.SecondaryLighting()
 	return nil
 end
 
+local PARTICLES_LOW_WITH_SECONDARY_LIGHTING = 0
+local PARTICLES_LOW_WITHOUT_SECONDARY_LIGHTING = 1
+P.PARTICLES_OFF_WITHOUT_SECONDARY_LIGHTING = 0
+
 function P.ParticleLow()
-	return P.SecondaryLighting() == true and 0 or 1
+	if P.SecondaryLighting() == true then
+		return PARTICLES_LOW_WITH_SECONDARY_LIGHTING
+	end
+	return PARTICLES_LOW_WITHOUT_SECONDARY_LIGHTING
 end
 
 local function ReadVector(size)
@@ -655,7 +662,7 @@ end
 local function Fit(name, value)
 	while value > 0 and not Cvar.Allowed(name, value) do
 		value = value - 1
-		if value == SHADOW_BROKEN and name:lower():find("shadowquality", 1, true) then
+		if value == SHADOW_QUALITY_WITHOUT_WORLD_SHADOWS and name:lower():find("shadowquality", 1, true) then
 			value = value - 1
 		end
 	end

@@ -519,6 +519,12 @@ function World.New(opts)
 			return { x = window.x, y = window.y }
 		end,
 	}
+	w.secondaryLighting = opts.secondaryLighting and true or false
+	if opts.secondaryLighting ~= nil then
+		C_VideoOptions.IsSecondaryLightingSupported = function()
+			return w.secondaryLighting
+		end
+	end
 	if opts.supports then
 		C_VideoOptions.IsGraphicsSettingValueSupported = function(name, value, raid)
 			return opts.supports(name, value, raid) == false and 1 or nil
@@ -735,13 +741,16 @@ function World.New(opts)
 			elseif ns.Cvar.Forbidden(name, renderer[key]) then
 				bad[#bad + 1] = "never-write list: " .. line
 			elseif key:find("shadowquality$") and number == 1 then
-				bad[#bad + 1] = "shadow quality 1: " .. line
+				bad[#bad + 1] = "shadow quality 1, buildings and terrain stop casting shadows: " .. line
 			elseif key == "ffxantialiasingmode" and (number == 3 or number == 4) then
-				bad[#bad + 1] = "antialiasing 3 or 4: " .. line
+				bad[#bad + 1] = "antialiasing 3 or 4, CMAA costs far more than FXAA: " .. line
 			elseif key:find("liquiddetail$") and not key:find("pbr") and number and number >= 3 then
-				bad[#bad + 1] = "liquid detail 3: " .. line
+				bad[#bad + 1] = "liquid detail 3, the most expensive water and reflections: " .. line
 			elseif key == "reflectionmode" and number == 4 then
 				bad[#bad + 1] = "reflection mode 4: " .. line
+			elseif key:find("particledensity$") and number == P.PARTICLES_OFF_WITHOUT_SECONDARY_LIGHTING
+				and not w.secondaryLighting and tostring(World.field(w.backup0 or {}, name)) ~= value then
+				bad[#bad + 1] = "particle density 0 without secondary lighting, particles off and combat warnings hidden: " .. line
 			end
 		end
 		return bad
