@@ -403,7 +403,7 @@ local function labCost(w)
 	if w.get("ResampleQuality") == "3" and scale < 1 then
 		ms = ms + 3
 	end
-	if w.get("volumeFog") == "1" then
+	if w.get("shadowBlendCascades") == "1" then
 		ms = ms + 2
 	end
 	if tonumber(w.get("maxLightDist")) > 1024 then
@@ -437,14 +437,14 @@ scenario("bench: a full Lab run, its results and applying them", function()
 	for _, row in ipairs(db.lab.results) do
 		by[row.cvar] = row
 	end
-	eq("eight settings tested", #db.lab.results, 8)
+	eq("seven settings tested", #db.lab.results, 7)
 	eq("sorted by saving", db.lab.results[1].cvar .. " " .. db.lab.results[2].cvar .. " " .. db.lab.results[3].cvar,
-		"ResampleQuality volumeFog maxLightDist")
+		"ResampleQuality shadowBlendCascades maxLightDist")
 	check("FSR: 3 ms", near(by.ResampleQuality.saving, 3, 0.05), by.ResampleQuality.saving)
 	eq("FSR: shown, never ticked by itself (a visible change)", tostring(by.ResampleQuality.auto) .. tostring(by.ResampleQuality.use),
 		"falsefalse")
-	check("volumetric fog: 2 ms", near(by.volumeFog.saving, 2, 0.05), by.volumeFog.saving)
-	eq("volumetric fog: ticked (mild, and worth it)", tostring(by.volumeFog.auto) .. tostring(by.volumeFog.use), "truetrue")
+	check("shadow blending: 2 ms", near(by.shadowBlendCascades.saving, 2, 0.05), by.shadowBlendCascades.saving)
+	eq("shadow blending: ticked (mild, and worth it)", tostring(by.shadowBlendCascades.auto) .. tostring(by.shadowBlendCascades.use), "truetrue")
 	check("far lights: 0.4 ms", near(by.maxLightDist.saving, 0.4, 0.05), by.maxLightDist.saving)
 	eq("far lights: mild but under the limit on 47 ms frames", tostring(by.maxLightDist.auto), "false")
 	eq("what was tried", by.maxLightDist.a .. " -> " .. by.maxLightDist.b, "2048 -> 1024")
@@ -462,7 +462,7 @@ scenario("bench: a full Lab run, its results and applying them", function()
 	eq("a result from an older version only has the text", Lab.SkipReason({ reason = "ya guardado" }), "ya guardado")
 	eq("nothing usable", Lab.SkipReason(nil) .. Lab.SkipReason({}), "??")
 	check("report in the chat", w.logHas("Lab in Quiet Meadow (Balanced, scale 75%, 47 ms per frame):", from)
-		and w.logHas("Volumetric fog (1 -> 0): saves 2.0 ms (~+0.9 fps), noise 0.0 ms, |cff33ff99recommended|r", from)
+		and w.logHas("Shadow blending (1 -> 0): saves 2.0 ms (~+0.9 fps), noise 0.0 ms, |cff33ff99recommended|r", from)
 		and w.logHas("Reflections (3 -> 0): saves 0.0 ms (~+0.0 fps), noise 0.0 ms, |cff999999unreliable|r", from))
 
 	ns.Panel.Show("lab")
@@ -473,8 +473,8 @@ scenario("bench: a full Lab run, its results and applying them", function()
 			rows[row.cvar] = row
 		end
 	end
-	check("a row per result", rows.ResampleQuality ~= nil and rows.volumeFog ~= nil and rows.reflectionMode ~= nil)
-	check("ticks as the run left them", rows.volumeFog.check:GetChecked() and not rows.ResampleQuality.check:GetChecked())
+	check("a row per result", rows.ResampleQuality ~= nil and rows.shadowBlendCascades ~= nil and rows.reflectionMode ~= nil)
+	check("ticks as the run left them", rows.shadowBlendCascades.check:GetChecked() and not rows.ResampleQuality.check:GetChecked())
 	w.click(rows.ResampleQuality.check, true)
 	eq("a tick in the panel", by.ResampleQuality.use, true)
 	Lab.SetUse("maxLightDist", true)
@@ -485,13 +485,13 @@ scenario("bench: a full Lab run, its results and applying them", function()
 	w.click(ui.apply)
 	w.advance(3)
 	eq("three savings active", P.OverrideCount(), 3)
-	eq("their values", w.get("ResampleQuality") .. "/" .. w.get("volumeFog") .. "/" .. w.get("maxLightDist"), "1/0/1024")
+	eq("their values", w.get("ResampleQuality") .. "/" .. w.get("shadowBlendCascades") .. "/" .. w.get("maxLightDist"), "1/0/1024")
 	eq("one undo step", H.undoCount(w), undo + 1)
 	check("said in the chat", w.logHas("Lab savings: 3 active", from))
-	eq("what lay underneath is remembered", db.overrideBase.ResampleQuality .. "/" .. db.overrideBase.volumeFog .. "/"
+	eq("what lay underneath is remembered", db.overrideBase.ResampleQuality .. "/" .. db.overrideBase.shadowBlendCascades .. "/"
 		.. db.overrideBase.maxLightDist, "3/1/2048")
 	H.cycle(w)
-	eq("they hold through profiles and capitals", w.get("ResampleQuality") .. "/" .. w.get("volumeFog") .. "/" .. w.get("maxLightDist"),
+	eq("they hold through profiles and capitals", w.get("ResampleQuality") .. "/" .. w.get("shadowBlendCascades") .. "/" .. w.get("maxLightDist"),
 		"1/0/1024")
 	Lab.SetUse("maxLightDist", false)
 	from = #w.log + 1
@@ -504,12 +504,12 @@ scenario("bench: a full Lab run, its results and applying them", function()
 	from = #w.log + 1
 	runLab(w)
 	check("already saved: skipped", w.logHas("FSR resampling (already saved by the Lab)", from))
-	eq("the savings survive the run", P.OverrideCount() .. "/" .. w.get("volumeFog"), "3/0")
+	eq("the savings survive the run", P.OverrideCount() .. "/" .. w.get("shadowBlendCascades"), "3/0")
 	ns.Panel.Refresh()
 	from = #w.log + 1
 	w.click(ui.clear)
 	w.advance(3)
-	eq("removed", P.OverrideCount() .. "/" .. w.get("ResampleQuality") .. "/" .. w.get("volumeFog") .. "/" .. w.get("maxLightDist"),
+	eq("removed", P.OverrideCount() .. "/" .. w.get("ResampleQuality") .. "/" .. w.get("shadowBlendCascades") .. "/" .. w.get("maxLightDist"),
 		"0/3/1/2048")
 	check("said", w.logHas("Lab savings removed", from))
 	check("everything is as before the Lab", H.deepequal(P.Snapshot(), before))
@@ -623,7 +623,7 @@ scenario("bench: the Lab at the refresh rate, moving, in combat and repeating", 
 	check("repeat: the row has the new measurement", near(row("maxLightDist").saving, 2, 0.05), row("maxLightDist").saving)
 	eq("repeat: the tick the player set is kept", row("maxLightDist").use, true)
 	eq("repeat: the other rows are untouched", row("ResampleQuality").saving, fsr)
-	eq("repeat: still eight rows", #db.lab.results, 8)
+	eq("repeat: still seven rows", #db.lab.results, 7)
 	check("repeat: settings back", H.deepequal(P.Snapshot(), before))
 	from = #w.log + 1
 	Lab.Repeat("shadowSoft")
@@ -642,9 +642,9 @@ scenario("bench: the candidates of the Lab", function()
 		eq("its place in the order", Lab.ORDER[def.cvar], index)
 	end
 	eq("the candidates, in test order", table.concat(names, " "), "ResampleSharpness ResampleQuality shadowSoft shadowBlendCascades "
-		.. "shadowMode textureFilteringMode ffxAntiAliasingMode bloomEnable volumeFog maxLightDist reflectionMode")
-	check("found whatever the capitals", Lab.IsCandidate("volumefog") and Lab.IsCandidate("ResampleQuality")
-		and not Lab.IsCandidate("graphicsShadowQuality") and not Lab.IsCandidate(nil))
+		.. "shadowMode textureFilteringMode ffxAntiAliasingMode bloomEnable maxLightDist reflectionMode")
+	check("found whatever the capitals", Lab.IsCandidate("maxlightdist") and Lab.IsCandidate("ResampleQuality")
+		and not Lab.IsCandidate("volumeFog") and not Lab.IsCandidate("graphicsShadowQuality") and not Lab.IsCandidate(nil))
 	for _, def in ipairs(Lab.CANDIDATES) do
 		local cheap = type(def.b) == "function" and def.b(2048) or def.b
 		if def.cvar == "ffxAntiAliasingMode" then
@@ -700,5 +700,36 @@ scenario("bench: the Measure tab", function()
 	check("the memory button reports", #w.log > from - 1)
 	H.run(w, "memory")
 	check("tooltips render", w.hoverAll() > 10)
+	w.finalChecks()
+end)
+
+scenario("bench: savings on settings the Lab no longer tests are dropped at login", function()
+	local first = H.Installed({ window = BIG, derive = "sync" })
+	H.run(first, "fog minimal")
+	runLab(first)
+	local P = first.ns.Profiles
+	P.SetOverrides({ maxLightDist = 1024 }, { "maxLightDist" })
+	first.advance(3)
+	local db = first.ns.db
+	local rows = #db.lab.results
+	db.overrides.volumeFog, db.overrideBase.volumeFog = 0, "1"
+	db.lab.results[rows + 1] = { cvar = "volumeFog", a = "1", b = "0", saving = 2, auto = true, use = true }
+	db.lab.skipped[#db.lab.skipped + 1] = { cvar = "volumeFog", reasonKey = "LAB_SKIP_CHEAP" }
+	eq("volumetric fog before the reload", first.get("volumeFog"), "0")
+
+	local w = H.Reload(first, { window = BIG, derive = "sync" })
+	w.login()
+	w.advance(3)
+	db = w.ns.db
+	eq("the old saving is gone", tostring(db.overrides.volumeFog) .. "/" .. tostring(db.overrideBase.volumeFog), "nil/nil")
+	eq("the others stay", w.ns.Profiles.OverrideCount() .. "/" .. w.get("maxLightDist"), "1/1024")
+	eq("its result is gone too", #db.lab.results, rows)
+	for _, row in ipairs(db.lab.skipped) do
+		check("skipped rows are all known settings", w.ns.Lab.IsCandidate(row.cvar), row.cvar)
+	end
+	eq("volumetric fog is never written", w.count("volumeFog"), 0)
+	eq("and keeps the value it had", w.get("volumeFog"), "0")
+	w.ns.Panel.Show("lab")
+	check("the Lab tab renders", w.hoverAll() > 20)
 	w.finalChecks()
 end)

@@ -343,15 +343,15 @@ end)
 
 for _, mode in ipairs({ "sync", "delayed" }) do
 	scenario("fog: the game re-derives hidden settings when the control is written (" .. mode .. ")", function()
-		local w = beforeFog({ derive = mode })
+		local w = beforeFog({ derive = mode, deriveAlso = { reflectionMode = { on = "3", off = "0" } } })
 		local ns = w.ns
 		local P = ns.Profiles
 		w.login()
 		local db = ns.db
 		H.run(w, "balanced")
-		P.SetOverrides({ volumeFog = 0 }, { "volumeFog" })
+		P.SetOverrides({ reflectionMode = 0 }, { "reflectionMode" })
 		w.advance(3)
-		eq("saving active", w.get("volumeFog"), "0")
+		eq("saving active", w.get("reflectionMode"), "0")
 		eq("shadows of the profile", w.get("shadowMode") .. "/" .. w.get("shadowSoft"), "0/0")
 
 		w.derived = 0
@@ -361,7 +361,8 @@ for _, mode in ipairs({ "sync", "delayed" }) do
 		eq("minimal: control at 0", w.get(GCE), "0")
 		eq("minimal: what the game derived is respected (volumeFogLevel)", w.get("volumeFogLevel"), "0")
 		eq("minimal: what the game derived is respected (clusteredShading)", w.get("clusteredShading"), "0")
-		eq("minimal: the Lab saving stays", w.get("volumeFog"), "0")
+		eq("minimal: the Lab saving stays", w.get("reflectionMode"), "0")
+		eq("minimal: volumetric fog is left to the game", w.get("volumeFog"), "0")
 		eq("minimal: the shadows of the profile stay", w.get("shadowMode") .. "/" .. w.get("shadowSoft"), "0/0")
 
 		w.derived = 0
@@ -371,22 +372,23 @@ for _, mode in ipairs({ "sync", "delayed" }) do
 		eq("full: derived values respected (volumeFogLevel)", w.get("volumeFogLevel"), "1")
 		eq("full: derived values respected (clusteredShading)", w.get("clusteredShading"), "1")
 		eq("full: derived values respected (particulatesEnabled)", w.get("particulatesEnabled"), "1")
-		eq("full: the Lab saving beats the re-derivation", w.get("volumeFog"), "0")
+		eq("full: the Lab saving beats the re-derivation", w.get("reflectionMode"), "0")
+		eq("full: volumetric fog is left to the game", w.get("volumeFog"), "1")
 		eq("full: the shadows of the profile win", w.get("shadowMode") .. "/" .. w.get("shadowSoft"), "0/0")
-		eq("under the saving lies what the game derived", db.overrideBase.volumeFog, "1")
+		eq("under the saving lies what the game derived", db.overrideBase.reflectionMode, "3")
 		if mode == "delayed" then
 			check("re-asserting fixed what the game overwrote a frame later", ns.reassertCount >= 3, ns.reassertCount)
 			local logged = {}
 			for _, entry in ipairs(db.reasserted or {}) do
 				logged[entry.cvar] = true
 			end
-			check("re-asserted: volumeFog, shadowSoft and shadowMode", logged.volumeFog and logged.shadowSoft and logged.shadowMode)
+			check("re-asserted: reflectionMode, shadowSoft and shadowMode", logged.reflectionMode and logged.shadowSoft and logged.shadowMode)
 		end
 		eq("nothing left to re-assert", ns.ExpectedCount(), 0)
 
 		P.ClearOverrides()
 		w.advance(3)
-		eq("no saving: the derived value is back", w.get("volumeFog"), "1")
+		eq("no saving: the derived value is back", w.get("reflectionMode"), "3")
 		H.run(w, "fog minimal")
 		eq("no saving, minimal: the game turns it off", w.get("volumeFog"), "0")
 		H.run(w, "fog full")

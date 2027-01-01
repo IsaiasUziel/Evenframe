@@ -641,6 +641,15 @@ local function Sanitize(db)
 	if db.lab ~= nil and (type(db.lab) ~= "table" or type(db.lab.results) ~= "table") then
 		db.lab = nil
 	end
+	for _, key in ipairs(db.lab and { "results", "skipped" } or {}) do
+		local rows = {}
+		for _, row in ipairs(type(db.lab[key]) == "table" and db.lab[key] or {}) do
+			if type(row) == "table" and isCandidate(row.cvar) then
+				rows[#rows + 1] = row
+			end
+		end
+		db.lab[key] = rows
+	end
 	if db.fit ~= nil and (type(db.fit) ~= "table" or type(db.fit.slope) ~= "number") then
 		db.fit = nil
 	end

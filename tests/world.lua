@@ -210,6 +210,9 @@ function World.New(opts)
 					w.raw("volumeFogLevel", tostring(level))
 					w.raw("particulatesEnabled", on)
 					w.raw("clusteredShading", on)
+					for name, values in pairs(opts.deriveAlso or {}) do
+						w.raw(name, level >= 1 and values.on or values.off)
+					end
 					if stomp then
 						w.raw("shadowSoft", "1")
 						w.raw("shadowMode", "2")

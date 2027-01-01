@@ -12,10 +12,6 @@ local PHASES = { "A", "B", "A" }
 local PHASE_KEYS = { "LAB_PHASE_CURRENT", "LAB_PHASE_CHEAP", "LAB_PHASE_AGAIN" }
 Lab.WARMUP, Lab.MEASURE, Lab.MOVE_LIMIT = WARMUP, MEASURE, MOVE_LIMIT
 
-local VOLUME_FOG_CANDIDATE = {
-	cvar = "volumeFog", labelKey = "LAB_VOLUME_FOG", visualKey = "LAB_VOLUME_FOG_VISUAL", b = 0, mild = true,
-}
-
 local CANDIDATES = {
 	{ cvar = "ResampleSharpness", labelKey = "LAB_SHARPEN_PASS", visualKey = "LAB_SHARPEN_PASS_VISUAL", b = -1,
 		resample = true, mild = true },
@@ -27,7 +23,6 @@ local CANDIDATES = {
 	{ cvar = "textureFilteringMode", labelKey = "LAB_TEXTURE_FILTERING", visualKey = "LAB_TEXTURE_FILTERING_VISUAL", b = 2 },
 	{ cvar = "ffxAntiAliasingMode", labelKey = "LAB_ANTIALIASING", visualKey = "LAB_ANTIALIASING_VISUAL", b = 1 },
 	{ cvar = "bloomEnable", labelKey = "LAB_BLOOM", visualKey = "LAB_BLOOM_VISUAL", b = 0 },
-	VOLUME_FOG_CANDIDATE,
 	{ cvar = "maxLightDist", labelKey = "LAB_LIGHT_DISTANCE", visualKey = "LAB_LIGHT_DISTANCE_VISUAL", mild = true,
 		b = function(current)
 			return math.max(512, math.floor(current / 2))
