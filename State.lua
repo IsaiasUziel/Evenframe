@@ -1,18 +1,3 @@
--- Evenframe: undo and saved setups.
---
--- A "capture" stores EVERYTHING needed to return to a state:
---   cvars  values of every CVar the addon manages (controls, hidden, display, picture)
---   exp    the 4 renderer options of the experimental mode (they need a restart)
---   state  the addon's own state: active and default profile, tier, Hz, sharpening, fog,
---          dynamic scale, automatic city, custom caps and Lab savings; state.image holds the
---          looks (day, night and custom), automatic night and the chosen effects (see
---          Profiles.ImageState)
--- Applying a capture uses the same safe order as the profiles (controls -> hidden ->
--- display/FPS), writes only what changes and respects the combat queue.
---
--- Undo: before every change the player asks for, the previous state is stacked (10 at most).
--- Automatic changes (city mode, measurements) are not stacked.
-
 local _, ns = ...
 local L = ns.L
 local Cvar = ns.Cvar
@@ -20,7 +5,7 @@ local Cvar = ns.Cvar
 local State = {}
 ns.State = State
 
-local NAME_MAX = 40 -- characters in the name of a setup
+local NAME_MAX = 40
 
 local function Refresh()
 	if ns.UI and ns.UI.Refresh then
@@ -63,14 +48,9 @@ local function ExperimentalValues()
 	return values
 end
 
----------------------------------------------------------------------------
--- Captures
----------------------------------------------------------------------------
-
 function State.Capture(label)
 	local db = ns.db or {}
 	local P = ns.Profiles
-	-- During /ef compare the CVars are changed on purpose: the earlier ones are used.
 	local saved = ns.Bench and ns.Bench.SavedValues and ns.Bench.SavedValues()
 	return {
 		t = time and time() or 0,
@@ -114,7 +94,6 @@ local function SameMap(a, b)
 end
 
 local STATE_KEYS = { "active", "base", "hz", "sharpness", "dynamic", "auto", "experimental" }
--- Compared only when both captures carry a tier (an old capture does not).
 local TIER_KEYS = { "tier", "raidPreset", "fpsTarget", "scaleRelief" }
 
 local function SameField(x, y)
@@ -124,13 +103,6 @@ local function SameField(x, y)
 	return x == y
 end
 
--- CVars of a capture as they would end up when applied, to compare two captures:
---   * the pinned ones do not count (they always end at their pinned value), so two captures
---     that only differ in componentTextureLevel are the same;
---   * a capture without a fog preference and with an active profile follows the preference
---     in force for compute effects when applied;
---   * the optional effects (bloom, grey filter, camera) are only in captures made since the
---     player manages them: they are compared only when both captures hold them.
 local function Comparable(capture, other)
 	local P = ns.Profiles
 	local cvars = P.PinValues(capture.cvars)
@@ -154,7 +126,6 @@ function State.Equal(a, b)
 			return false
 		end
 	end
-	-- Fog is compared only when both captures carry it.
 	if a.state.fog ~= nil and b.state.fog ~= nil and a.state.fog ~= b.state.fog then
 		return false
 	end
@@ -165,7 +136,6 @@ function State.Equal(a, b)
 			end
 		end
 	end
-	-- Looks and effects, likewise: only when both captures carry them.
 	if not ns.Profiles.SameImageState(a.state.image, b.state.image) then
 		return false
 	end
@@ -173,7 +143,6 @@ function State.Equal(a, b)
 		and SameMap(Comparable(a, b), Comparable(b, a)) and SameMap(a.exp, b.exp)
 end
 
--- Returns true when the capture carried image looks.
 local function RestoreState(state, cvars)
 	local db, P = ns.db, ns.Profiles
 	db.active = P.IsProfile(state.active) and state.active or nil
@@ -186,11 +155,9 @@ local function RestoreState(state, cvars)
 	if sharpness and sharpness >= P.SHARPNESS_MIN and sharpness <= P.SHARPNESS_MAX then
 		db.sharpness = sharpness
 	end
-	-- A capture without a fog preference keeps the current one.
 	if P.IsFog(state.fog) then
 		db.fog = state.fog
 	end
-	-- A capture without a tier keeps the current one and what goes with it.
 	if P.IsTier(state.tier) then
 		db.tier = state.tier
 		db.raidPreset = state.raidPreset == true or nil
@@ -212,7 +179,6 @@ local function RestoreState(state, cvars)
 		end
 	end
 	db.caps = caps
-	-- A capture without Lab savings keeps the current ones.
 	if type(state.overrides) == "table" then
 		local overrides, base = {}, {}
 		for name, value in pairs(state.overrides) do
@@ -225,14 +191,9 @@ local function RestoreState(state, cvars)
 		end
 		db.overrides, db.overrideBase = overrides, base
 	end
-	-- Looks, automatic night and effects. A capture without them keeps the current ones, and
-	-- its brightness, contrast and gamma become the Custom look.
 	return P.RestoreImageState(state.image, cvars)
 end
 
--- opts.done(summary): message at the end. opts.notice: notice when combat makes it wait.
--- opts.exact: the character textures come from the capture too, instead of the pinned value
--- (the first setup going back to the state from before anything was applied).
 function State.ApplyCapture(capture, opts)
 	opts = opts or {}
 	if not ns.db or not ns.ValidCapture(capture) or Busy() then
@@ -243,17 +204,7 @@ function State.ApplyCapture(capture, opts)
 			local db, P = ns.db, ns.Profiles
 			local image = RestoreState(capture.state, capture.cvars) and capture.state.image or nil
 			local action = tostring(opts.action or capture.label or capture.name or L.STATE_DEFAULT_ACTION)
-			-- A capture without animFrameSkipLOD: it goes back to its default.
-			-- componentTextureLevel (and its raid variant) never comes from the capture but from
-			-- the pinned value: a capture can hold another one, and undoing would bake the
-			-- character textures again.
 			local values = opts.exact and P.FillCrowd(capture.cvars) or P.CaptureValues(capture.cvars)
-			-- An effect not yet managed when the capture was made goes back to how it was before
-			-- the player's first change. With a profile active, compute effects follow the fog
-			-- preference (the capture's when it has one, otherwise the current one), preferences
-			-- set by hand rule and, when the capture was made in the other period (by day and it
-			-- is night now, or the reverse), so does the look of the current period. Without a
-			-- profile (the addon paused) the capture is put back as it is.
 			values = P.ExtraValues(values, image ~= nil)
 			if db.active then
 				values = P.FogValues(values)
@@ -274,8 +225,7 @@ function State.ApplyCapture(capture, opts)
 					Refresh()
 				end
 			end)
-			db.currentSnapshot = capture.id -- nil when undoing
-			-- What was just recovered is respected even inside a capital.
+			db.currentSnapshot = capture.id
 			if ns.Auto and ns.Auto.NoteManualPick then
 				ns.Auto.NoteManualPick()
 			end
@@ -287,12 +237,6 @@ function State.ApplyCapture(capture, opts)
 	end, opts.notice)
 end
 
----------------------------------------------------------------------------
--- Undo
----------------------------------------------------------------------------
-
--- capture (optional): a state taken earlier (the one from before trying an image look);
--- without it, the current one is captured.
 function State.Push(label, capture)
 	local db = ns.db
 	if not db or type(db.undo) ~= "table" then
@@ -303,7 +247,6 @@ function State.Push(label, capture)
 	else
 		capture = State.Capture(label)
 	end
-	-- Any change by the player stops being "the saved setup X".
 	db.currentSnapshot = nil
 	local stack = db.undo
 	local top = stack[#stack]
@@ -332,14 +275,12 @@ function State.Undo()
 	if not db or Busy() then
 		return
 	end
-	-- With an image look on trial, Undo is "Go back": the trial is dropped.
 	if ns.Profiles.TrialActive() then
 		ns.Profiles.RevertLook()
 		Refresh()
 		return
 	end
 	local stack = db.undo
-	-- Steps that changed nothing are skipped (e.g. picking the profile already in use).
 	local current = State.Capture()
 	while #stack > 0 and State.Equal(stack[#stack], current) do
 		table.remove(stack)
@@ -360,8 +301,6 @@ function State.Undo()
 	})
 end
 
--- Live adjustments (Image sliders): a single undo step per "session"; the session closes
--- 1.5 s after the last movement.
 local session = { open = false, token = 0 }
 
 function State.Touch(label)
@@ -378,11 +317,6 @@ function State.Touch(label)
 	end)
 end
 
----------------------------------------------------------------------------
--- Saved setups
----------------------------------------------------------------------------
-
--- No line breaks and no "|" (the game's escape character); a cut that is safe for UTF-8.
 local function CleanName(text)
 	text = tostring(text or ""):gsub("[\r\n\t]", " "):gsub("|", "/")
 	text = text:gsub("^%s+", ""):gsub("%s+$", "")
@@ -428,7 +362,6 @@ function State.Save(name)
 	if name == "" then
 		name = State.DefaultName()
 	end
-	-- Saving "everything as it is now" with a look on trial counts as keeping it.
 	if ns.Profiles.TrialActive() then
 		ns.Profiles.KeepLook()
 	end
@@ -437,7 +370,6 @@ function State.Save(name)
 	db.snapSeq = (tonumber(db.snapSeq) or 0) + 1
 	capture.id = db.snapSeq
 	capture.name = name
-	-- When the last measurement started after the last change, it describes this setup.
 	local last = db.last
 	if type(last) == "table" and tonumber(last.fps) and tonumber(last.t) then
 		local started = last.t - (tonumber(last.seconds) or 0)
@@ -463,7 +395,7 @@ function State.ApplySnapshot(id)
 		return
 	end
 	if ns.Profiles.TrialActive() then
-		ns.Profiles.RevertLook() -- a look on trial is not kept
+		ns.Profiles.RevertLook()
 	end
 	State.Push(L.UNDO_APPLY_SNAPSHOT:format(snapshot.name))
 	return State.ApplyCapture(snapshot, {
@@ -489,7 +421,6 @@ function State.Delete(id)
 	Refresh()
 end
 
--- Called by Bench when /ef measure ends: notes the FPS on the setup in use.
 function State.NoteMeasurement(entry)
 	local db = ns.db
 	if not db or not db.currentSnapshot or type(entry) ~= "table" then

@@ -1,12 +1,3 @@
--- Mutation check: proof that the suites notice when the addon is broken on purpose.
---
---   luajit tests/mutations.lua [--dir <work folder>] [--only <text>] [--list]
---
--- Every mutation is one exact text replacement made in a COPY of the addon (never in the
--- repository). The suites named next to it then run against that copy and must fail. The
--- untouched copy runs first and must pass, so a failure can only come from the mutation.
--- The exit code is 0 when the untouched copy passes and every mutation is caught.
-
 local HERE = (debug.getinfo(1, "S").source:match("^@(.*)/[^/]*$")) or "."
 local ROOT = HERE .. "/../"
 local LUA = arg[-1] or "luajit"
@@ -100,7 +91,6 @@ local function write(path, text)
 	handle:close()
 end
 
--- os.execute answers with a number in Lua 5.1 and with (true, "exit", code) later on.
 local function succeeded(first, _, code)
 	if type(first) == "number" then
 		return first == 0
@@ -108,7 +98,6 @@ local function succeeded(first, _, code)
 	return first == true and (code == nil or code == 0)
 end
 
--- What the game would load: the .toc and the files it lists.
 local function addonFiles()
 	local list = { "Evenframe.toc" }
 	for line in (read(ROOT .. "Evenframe.toc") .. "\n"):gmatch("(.-)\r?\n") do
@@ -139,7 +128,6 @@ local function freshCopy()
 	end
 end
 
--- Runs suites against the copy. Returns whether they passed and the closing line.
 local function runSuites(suites)
 	local command = ("EVENFRAME_ADDON_DIR=%s %s %s %s > %s 2>&1"):format(quoted(COPY), quoted(LUA),
 		quoted(HERE .. "/run.lua"), table.concat(suites, " "), quoted(OUTPUT))
@@ -153,8 +141,6 @@ local function runSuites(suites)
 	return passed, last
 end
 
--- One replacement, which must match exactly once: a mutation that silently changes nothing
--- (or more than it says) would prove nothing.
 local function mutate(mutation)
 	local _, file, _, find, replace = unpack(mutation)
 	local text = read(COPY .. file)
@@ -220,7 +206,7 @@ for _, mutation in ipairs(MUTATIONS) do
 		end
 	end
 end
-freshCopy() -- leave an untouched copy behind, not a broken one
+freshCopy()
 
 print(("mutations: %d run, %d caught, %d missed, %d not applied"):format(ran, caught, missed, broken))
 os.exit((missed == 0 and broken == 0 and ran > 0) and 0 or 1)

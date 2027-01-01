@@ -1,10 +1,3 @@
--- Evenframe tests. Runs outside the game, with LuaJIT or Lua 5.1:
---
---   luajit tests/run.lua            every suite
---   luajit tests/run.lua tiers      only tests/suites/tiers.lua (several names can be given)
---
--- The exit code is 0 when every check passed.
-
 local HERE = (debug.getinfo(1, "S").source:match("^@(.*)/[^/]*$")) or "."
 local H = dofile(HERE .. "/helpers.lua")
 

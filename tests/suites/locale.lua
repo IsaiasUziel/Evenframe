@@ -1,6 +1,3 @@
--- The texts: every key the code uses exists in English, Spanish covers every English key,
--- the format placeholders agree, and Spanish lives only where it belongs.
-
 local H = ...
 local World, check, eq, scenario = H.World, H.check, H.eq, H.scenario
 
@@ -12,7 +9,6 @@ local function loadLocales()
 	return ns.Locales.enUS, ns.Locales.esES, ns
 end
 
--- Files of the addon itself (what the .toc loads) and everything else in the repository.
 local function addonFiles()
 	local list = {}
 	for _, file in ipairs(H.sources()) do
@@ -26,7 +22,6 @@ local OTHER_FILES = { "Evenframe.toc", "README.md", "CHANGELOG.md", ".pkgmeta", 
 local SUITES = { "cvar", "locale", "language", "profiles", "fog", "image", "night", "tiers", "setup", "machines",
 	"bench", "panel" }
 
--- Placeholders of a text, in order ("%%" is a literal percent sign, not a placeholder).
 local SPEC = "%%([%-%+#0]*%d*%.?%d*[dsfgiqx])"
 local function placeholders(text)
 	local list = {}
@@ -36,12 +31,10 @@ local function placeholders(text)
 	return list
 end
 
--- A lone percent sign: fine in a text shown as it is, an error in one passed to string.format.
 local function lonePercent(text)
 	return text:gsub("%%%%", ""):gsub(SPEC, ""):find("%", 1, true) ~= nil
 end
 
--- Date patterns (os.date), not string.format ones: the order of day and month differs.
 local DATE_PATTERNS = { DATE_SHORT = true, DATE_LONG = true, SNAPSHOT_DATE_NAME = true }
 
 scenario("locale: keys", function()
@@ -54,8 +47,6 @@ scenario("locale: keys", function()
 	end
 	check("a sensible number of texts", count > 700, count)
 
-	-- Spanish covers English, and has nothing English lacks. A text that is meant to be the
-	-- same in both languages is still written in both files, so this list stays empty.
 	local ENGLISH_ONLY = {}
 	local missing, extra = {}, {}
 	for key in pairs(en) do
@@ -76,7 +67,6 @@ scenario("locale: keys", function()
 		check("listed as English-only but translated: " .. key, es[key] == nil)
 	end
 
-	-- Keys the code reads.
 	local used, direct, formatted = {}, {}, {}
 	local sources = {}
 	for _, file in ipairs(addonFiles()) do
@@ -94,7 +84,6 @@ scenario("locale: keys", function()
 		for key in text:gmatch('L%["([A-Z][A-Z0-9_]*)"%]') do
 			used[key], direct[key] = true, file
 		end
-		-- Keys held in data tables: nameKey = "PROFILE_SHARP", { "HELP_LINE" }...
 		for key in text:gmatch('"([A-Z][A-Z0-9]*_[A-Z0-9_]*)"') do
 			if en[key] ~= nil then
 				used[key] = true
@@ -112,7 +101,6 @@ scenario("locale: keys", function()
 	end
 	table.sort(undefined)
 	eq("keys used by the code that English does not define", table.concat(undefined, ", "), "")
-	-- The language's own name is read from each table directly.
 	used.LANGUAGE_NAME = true
 	local unused = {}
 	for key in pairs(en) do
@@ -123,7 +111,6 @@ scenario("locale: keys", function()
 	table.sort(unused)
 	eq("English keys nothing uses", table.concat(unused, " "), "")
 
-	-- Placeholders.
 	local args = { d = 7, i = 7, s = "x", f = 1.5, g = 1.5, q = "x", x = 7 }
 	for key, text in pairs(en) do
 		local other = es[key]
@@ -143,14 +130,12 @@ scenario("locale: keys", function()
 					check(("%s %s: a plain text has no doubled percent sign"):format(language, key), not value:find("%%%%"), value)
 				end
 			end
-			-- Colour codes: the same number opened and closed in both languages.
 			local function colours(value)
 				local _, open = value:gsub("|c%x%x%x%x%x%x%x%x", "")
 				local _, close = value:gsub("|r", "")
 				return open .. "/" .. close
 			end
 			eq("same colour codes in both languages: " .. key, colours(other), colours(text))
-			-- Line breaks too: the windows are laid out for them.
 			local _, breaksA = text:gsub("\n", "")
 			local _, breaksB = other:gsub("\n", "")
 			eq("same line breaks in both languages: " .. key, breaksB, breaksA)
@@ -166,7 +151,6 @@ scenario("locale: language names, aliases and capitals", function()
 	local en, es, ns = loadLocales()
 	eq("English names itself", en.LANGUAGE_NAME, "English")
 	check("Spanish names itself", es.LANGUAGE_NAME ~= nil and es.LANGUAGE_NAME ~= "English")
-	-- Aliases are extra words for commands; each one points at something that exists.
 	local w = World.New({})
 	local P = w.ns.Profiles
 	local groups = w.ns.Aliases
@@ -190,11 +174,9 @@ scenario("locale: language names, aliases and capitals", function()
 			end
 		end
 	end
-	-- No alias hides an English word of the same group.
 	for alias in pairs(groups.profiles) do
 		check("profile alias does not shadow an English name: " .. alias, not P.IsProfile(alias))
 	end
-	-- Capitals are recognised by either name, whatever language the addon speaks.
 	local Auto = w.ns.Auto
 	for _, zone in ipairs({ "Stormwind City", "Orgrimmar", "Ironforge", "Thunder Bluff", "Undercity", "Darnassus" }) do
 		w.zone = zone
@@ -210,8 +192,6 @@ scenario("locale: language names, aliases and capitals", function()
 	end
 end)
 
--- Words that only Spanish uses. The list is the detector itself, so this file and the two
--- places where Spanish belongs are left out of the search.
 local SPANISH_WORDS = { "nitido", "equilibrado", "rendimiento", "ciudad", "niebla", "estilo", "estilos", "noche", "ajustes",
 	"perfil", "perfiles", "deshacer", "guardar", "restaurar", "sombras", "brillo", "contraste", "resplandor", "camara",
 	"tope", "escala", "medir", "comparar", "laboratorio", "ayuda", "imagen", "efectos", "minima", "completa", "neutro",
@@ -220,7 +200,6 @@ local SPANISH_WORDS = { "nitido", "equilibrado", "rendimiento", "ciudad", "niebl
 	"configuracion", "usuario", "parar", "activar", "desactivar", "quitar", "idioma", "ingles", "espanol", "castellano",
 	"nivel", "ligero", "historial", "memoria", "dinamico", "minimapa", "configurar", "apagar", "luz", "vivo", "dia",
 	"con", "del", "medio", "alto", "bajo", "personal", "por", "pero", "muy", "mas", "aqui", "tus", "todo", "nada", "otra", "otro", "desde", "hasta" }
--- Accented vowels, the tilde letter and the opening marks, as UTF-8.
 local SPANISH_LETTERS = "\195[\129\137\141\145\147\154\156\161\169\173\177\179\186\188]"
 local SPANISH_MARKS = "\194[\161\191]"
 local SPANISH_ALLOWED = { ["Locales/esES.lua"] = true, ["tests/suites/language.lua"] = true, ["tests/suites/locale.lua"] = true }
@@ -253,7 +232,6 @@ scenario("locale: no Spanish outside the Spanish locale, and no trace of earlier
 				local number = 0
 				for line in (text .. "\n"):gmatch("(.-)\r?\n") do
 					number = number + 1
-					-- The .toc carries its Spanish description on lines of its own.
 					local spanishField = file:find("%.toc$") and line:find("^## %a+%-es%u%u:")
 					if not spanishField then
 						check(("%s:%d no Spanish letters"):format(file, number), not line:find(SPANISH_LETTERS) and not line:find(SPANISH_MARKS), line)
@@ -265,7 +243,6 @@ scenario("locale: no Spanish outside the Spanish locale, and no trace of earlier
 					end
 				end
 			end
-			-- Names this project had before must not appear anywhere, in any case.
 			local lower = text:lower()
 			for _, old in ipairs({ "flu" .. "idon", "flu" .. "ido n", "/f" .. "n%f[^%w]", "ni" .. "tidodb" }) do
 				check(("%s: no trace of an earlier name (%s...)"):format(file, old:sub(1, 3)), not lower:find(old))
@@ -273,7 +250,6 @@ scenario("locale: no Spanish outside the Spanish locale, and no trace of earlier
 		end
 	end
 	check("files scanned", scanned >= 40, scanned)
-	-- The Spanish locale really is Spanish: it is not a copy of the English one.
 	local en, es = loadLocales()
 	local same, total = 0, 0
 	for key, text in pairs(en) do
@@ -306,12 +282,10 @@ scenario("locale: the .toc", function()
 	end
 	eq("English first, then Spanish, then the language selection", files[1] .. " " .. files[2] .. " " .. files[3],
 		"Locales/enUS.lua Locales/esES.lua Locale.lua")
-	-- The version in the .toc is the one the addon reports and the changelog opens with.
 	local w = World.New({})
 	eq("version reported by the addon", w.ns.VERSION, fields.Version)
 	local changelog = H.read("CHANGELOG.md")
 	check("the changelog has that version", changelog:find("## " .. fields.Version:gsub("%.", "%%."), 1) ~= nil)
-	-- The icon the .toc and the minimap button point at exists, and it is a texture the game reads.
 	local icon = io.open(H.ROOT .. "media/icon.tga", "rb")
 	check("media/icon.tga exists", icon ~= nil)
 	if icon then

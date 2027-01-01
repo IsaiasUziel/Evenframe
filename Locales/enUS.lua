@@ -1,9 +1,3 @@
--- Evenframe: English texts. English is the default language on every game client, and the
--- fallback for any text another language lacks.
--- Conventions: keys are UPPER_SNAKE. A text used with string.format writes a literal percent
--- sign as %%; a text used as it is writes a plain %. "|cffrrggbb" and "|r" are the game's
--- colour codes.
-
 local _, ns = ...
 
 ns.Locales = ns.Locales or {}
@@ -12,8 +6,6 @@ ns.Locales.enUS = L
 
 L.LANGUAGE_NAME = "English"
 
--- Capital cities, for the automatic City profile: zone names as this language shows them,
--- in lower case, without the optional words listed in prefixes and suffixes.
 ns.CityNames = ns.CityNames or {}
 ns.CityNames.enUS = {
 	names = {
@@ -24,7 +16,6 @@ ns.CityNames.enUS = {
 	suffixes = { " city" },
 }
 
--- Core
 L.CHANGES_ONE = "%d change"
 L.CHANGES_MANY = "%d changes"
 L.CORE_ERROR = "|cffff5555internal error|r: %s (details in /ef diag)"
@@ -32,7 +23,6 @@ L.REASSERT_SOME_CHANGE = "a change"
 L.OTHER_ADDON_NOTICE = "|cffffaa00%s|r is loaded too and applies its own graphics settings. Two addons writing the same settings undo each other's work: use only one of them at a time."
 L.SNAPSHOT_FALLBACK_NAME = "Setup %d"
 
--- Profiles
 L.PROFILE_SHARP = "Sharp"
 L.PROFILE_SHARP_DESC = "Sharpest image for the open world."
 L.PROFILE_SHARP_TIP = "100% scale and more detail in the distance. It looks best, and it is the one that gives the fewest FPS."
@@ -135,7 +125,6 @@ L.ACTION_LAB_CLEAR = "Remove savings"
 L.LAB_SAVINGS_CLEARED = "Lab savings removed (%s): the values of your profile are back."
 L.COMBAT_LAB_CLEAR = "You are in combat: I will remove the savings when it ends."
 
--- Image
 L.LOOK_CUSTOM = "Custom"
 L.LOOK_NEUTRAL = "Neutral"
 L.LOOK_NEUTRAL_TIP = "The image as the game intended it."
@@ -208,7 +197,6 @@ L.NO_GREY_SET = "No grey filter on death: the screen keeps its colour when you d
 L.UNDO_GREY = "Grey filter on death"
 L.GREY_SET = "Grey filter on death: the game default is back."
 
--- State
 L.STATE_DEFAULT_ACTION = "Setup"
 L.STATE_RENDERER_CHANGED = "Renderer options changed: %s for them to take effect."
 L.UNDO_NOTHING = "There are no changes to undo."
@@ -226,7 +214,6 @@ L.COMBAT_SNAPSHOT = "You are in combat: I will apply the setup when it ends."
 L.SNAPSHOT_APPLIED = "Setup |cffffd200%s|r applied (%s)."
 L.SNAPSHOT_DELETED = "Setup deleted: %s."
 
--- Auto
 L.AUTO_DEFAULT_ACTIVATED = "Default profile |cffffd200%s|r activated."
 L.AUTO_CAPITAL = "Capital detected (%s): |cffffd200%s|r profile to stay smooth in crowds."
 L.AUTO_OUTSIDE = "Profile |cffffd200%s|r activated (outside capitals)."
@@ -237,7 +224,6 @@ L.AUTO_OFF = "Automatic city mode |cffff7777off|r."
 L.NIGHT_SOURCE_CLOCK = "server time (GetGameTime)"
 L.NIGHT_SOURCE_NONE = "no data"
 
--- Bench
 L.BENCH_TOO_SHORT = "Measurement too short or without enough frames; try again."
 L.BENCH_RESULT = "Result (%d s, %s, %s, scale %d%%):"
 L.BENCH_RESULT_DETAIL = "%.1f fps on average, 1%% low %.0f fps, median %.1f ms, hitches %.1f%%."
@@ -305,7 +291,6 @@ L.MEMORY_SAVED_NOTE = "It is saved on /reload (or when you leave the game)."
 L.OVERLAY_SHOWN = "FPS counter shown (drag it to move it)."
 L.OVERLAY_HIDDEN = "FPS counter hidden."
 
--- Lab
 L.LAB_TITLE = "Lab"
 L.LAB_PHASE_CURRENT = "current value"
 L.LAB_PHASE_CHEAP = "cheap value"
@@ -375,7 +360,6 @@ L.LAB_PROGRESS_MEASURING = "measuring %d/%d s"
 L.LAB_PROGRESS = "Testing %d/%d: %s, %s (%d/%d), %s."
 L.LAB_NO_RESULTS = "There are no Lab results yet: press Test settings."
 
--- Panel
 L.YES = "yes"
 L.NO = "no"
 L.DATE_SHORT = "%m/%d %H:%M"
@@ -399,7 +383,6 @@ L.TAB_OPTIONS_TIP = "Refresh rate of your screen, language, minimap button, firs
 L.BUTTON_UNDO = "Undo"
 L.LIST_AND = " and "
 
--- PanelProfiles
 L.PRO_HEADING = "Profile"
 L.PRO_CLICK_HINT = "Click a card to apply it"
 L.PRO_TIP_BASE = " Choosing it also makes it your default profile."
@@ -431,7 +414,6 @@ L.PRO_STATUS_LAB_ONE = " Lab: %d saving."
 L.PRO_STATUS_LAB_MANY = " Lab: %d savings."
 L.PRO_STATUS_LAST = "Last measurement: %.1f fps, 1%% low %.0f, stutter %.1f%% (%s, %s)."
 
--- PanelImage
 L.IMG_SUB_LIGHT = "Light"
 L.IMG_SUB_LIGHT_TIP = "Image looks, brightness, contrast, gamma, bloom and fog."
 L.IMG_SUB_EFFECTS = "Effects"
@@ -543,7 +525,6 @@ L.IMG_SCALE_FULL = "Current scale 100%: with no resampling, sharpening changes n
 L.IMG_SAVED_SHARPNESS = "Saved sharpening: %.1f. Camera and bloom: until you touch them, Evenframe does not write them."
 L.IMG_LAB_NO_SHARPEN = "The Lab removed the sharpening pass; moving the sharpening brings it back."
 
--- PanelSaved
 L.SAV_HEADING = "Save the current setup"
 L.SAV_INTRO = "Saves how everything is now (graphics, profile, tier, Hz, sharpening and options) so you can come back here whenever you want."
 L.SAV_NAME = "Name"
@@ -571,7 +552,6 @@ L.SAV_BACKUP = "Backup from %s (%d settings)."
 L.SAV_NO_BACKUP = "No backup."
 L.SAV_FOOT = "Undo remembers your last %d changes (profiles, image, options, saved setups). The automatic changes of the City mode do not count."
 
--- PanelMeasure
 L.BUTTON_STOP = "Stop"
 L.MEA_COL_PROFILE = "Profile"
 L.MEA_COL_ZONE = "Zone"
@@ -618,7 +598,6 @@ L.MEA_RENDERER_TIP = "Turns on 4 renderer options that the game ships enabled an
 L.MEA_RENDERER_MISSING = "This client does not have these options."
 L.MEA_RENDERER_RESTART = "Restart needed: %s."
 
--- PanelLab
 L.LABP_COL_USE = "Use"
 L.LABP_COL_SETTING = "Setting"
 L.LABP_COL_CHANGE = "Change"
@@ -651,7 +630,6 @@ L.LABP_ACTIVE = "Active savings: %s."
 L.LABP_SKIPPED = "Not tested: %s."
 L.LABP_AT_REFRESH = "It ran at your refresh rate (%d Hz): no saving can show here. Repeat it in a heavier place."
 
--- PanelOptions
 L.OPT_HZ = "Refresh rate of your screen"
 L.OPT_HZ_HELP = "the game does not report it: pick the one your screen runs at"
 L.OPT_HZ_VALUE = "%d Hz"
@@ -677,7 +655,6 @@ L.OPT_SETUP_PENDING = "Pending: nothing has been applied yet."
 L.OPT_UNINSTALL = "Before uninstalling"
 L.OPT_UNINSTALL_TEXT = "Graphics settings are kept by the game, not by the addon: they stay as they are after Evenframe is disabled or deleted. To get your own settings back, restore them first (this button, the Saved tab or /ef restore) and only then remove the addon."
 
--- Setup
 L.SETUP_TITLE = "first setup"
 L.SETUP_CLOSE_TIP = "Closes the setup without applying anything. You can run it later from the Options tab or with /ef setup."
 L.SETUP_INTRO = "Your current graphics settings are saved, and nothing has been changed yet.\n\nFirst, the refresh rate of your screen: the game does not report it and the FPS caps are computed from it. Then a measurement of %d seconds, with the settings you have now, to recommend a quality tier for this computer."
@@ -716,7 +693,6 @@ L.SETUP_CLOSED_PENDING = "Nothing was changed. The first setup stays pending: /e
 L.SETUP_OFFER = "Welcome. Your current graphics settings are saved and nothing has been changed: the first setup measures this computer and recommends a quality tier."
 L.SETUP_OFFER_LATER = "Your current graphics settings are saved and nothing has been changed. When you are out of combat and outside an instance, run the first setup with /ef setup."
 
--- UI
 L.PICK_BUSY = "A measurement is running. Wait until it ends or use /ef stop."
 L.PICK_SETUP_OPEN = "The first setup is open: finish it or close its window first."
 L.UNDO_PROFILE = "Profile %s"

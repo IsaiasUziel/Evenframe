@@ -1,7 +1,3 @@
--- Evenframe: image. Brightness, contrast, gamma and sharpening; looks with a keep-or-revert
--- trial; automatic night; and the optional effects (bloom, antialiasing, resampling, rain and
--- snow, grey filter on death, camera distance).
-
 local _, ns = ...
 local L = ns.L
 local Cvar = ns.Cvar
@@ -12,12 +8,6 @@ local AA_FXAA_HIGH, FSR = P.AA_DEFAULT, P.RESAMPLE_DEFAULT
 local SHARPNESS_DEFAULT = P.SHARPNESS_DEFAULT
 local GREY, EFFECTS = P.GREY, P.EFFECT_NAMES
 
----------------------------------------------------------------------------
--- Brightness, contrast, gamma and sharpening (Image tab and /ef image)
----------------------------------------------------------------------------
-
--- Ranges of the game's own Graphics menu: min, max, step. Gamma moves in steps of 0.05 so
--- the looks can be shown as they are (1.25, 0.95).
 local PICTURE = {
 	Brightness = { 0, 100, 1 },
 	Contrast = { 0, 100, 1 },
@@ -26,16 +16,12 @@ local PICTURE = {
 }
 P.PICTURE_RANGES = PICTURE
 
--- Looks: a look is brightness, contrast and gamma, nothing else. Starting values that are
--- easy to retouch: this is the ONLY table with the numbers of each look. "Custom" is not
--- here: it is whatever the player sets with the sliders.
 P.LOOKS = {
 	neutral = { nameKey = "LOOK_NEUTRAL", tipKey = "LOOK_NEUTRAL_TIP", Brightness = 50, Contrast = 50, Gamma = 1.0 },
 	vivid = { nameKey = "LOOK_VIVID", tipKey = "LOOK_VIVID_TIP", Brightness = 50, Contrast = 65, Gamma = 1.0 },
 	night = { nameKey = "LOOK_NIGHT", tipKey = "LOOK_NIGHT_TIP", Brightness = 55, Contrast = 55, Gamma = 1.25 },
 	lowsun = { nameKey = "LOOK_LOWSUN", tipKey = "LOOK_LOWSUN_TIP", Brightness = 48, Contrast = 45, Gamma = 0.95 },
 }
--- Order of the panel buttons and of /ef look.
 P.LOOK_ORDER = { "custom", "neutral", "vivid", "night", "lowsun" }
 P.NEUTRAL = { Brightness = P.LOOKS.neutral.Brightness, Contrast = P.LOOKS.neutral.Contrast,
 	Gamma = P.LOOKS.neutral.Gamma, ResampleSharpness = SHARPNESS_DEFAULT }
@@ -54,7 +40,6 @@ local function Snap(name, value)
 	return value
 end
 
--- Sharpening chosen by hand replaces the Lab saving "no sharpening pass".
 local function DropSharpnessOverride()
 	local db = ns.db
 	if db and type(db.overrides) == "table" and db.overrides.ResampleSharpness ~= nil then
@@ -64,26 +49,7 @@ local function DropSharpnessOverride()
 	end
 end
 
----------------------------------------------------------------------------
--- Looks and periods
---
--- A period is a stretch of game time with its own look: "day" always exists, and the
--- scheduled ones (see Auto.lua; today only "night") take over while they are switched on and
--- active. One slot per period: the look chosen for it (db.lookDay, db.lookNight) and its own
--- custom values (db.customDay, db.customNight). "The period you are in is the one you edit":
--- a look picked or a slider moved at night changes the night slot; by day, the day slot.
--- With no scheduled period switched on (automatic night is off by default) only the day
--- slot is ever used.
---
--- Profiles do NOT write brightness, contrast or gamma. A look is written only when the
--- player picks it, when day turns to night with automatic night, and when a capture is
--- applied (undo or saved setup).
----------------------------------------------------------------------------
-
 local LOOK_KEYS = { "Brightness", "Contrast", "Gamma" }
--- Per period: the suffix of its db keys (db.lookDay, db.customNight...), the look it uses
--- until the player picks another, and its texts. A new period is one more row here plus its
--- schedule in Auto.lua.
 local PERIODS = {
 	day = { slot = "Day", look = "custom", nameKey = "PERIOD_DAY", suffixKey = "PERIOD_SUFFIX_DAY" },
 	night = { slot = "Night", look = "night", nameKey = "PERIOD_NIGHT", suffixKey = "PERIOD_SUFFIX_NIGHT" },
@@ -122,13 +88,11 @@ end
 local LOOK_ALIASES = {
 	custom = "custom", neutral = "neutral", vivid = "vivid", night = "night", lowsun = "lowsun", sun = "lowsun",
 }
--- "Low sun", "low-sun" and "lowsun" are the same.
 function P.LookFromInput(text)
 	local word = ns.Plain(text):gsub("[%s_%-]+", "")
 	return LOOK_ALIASES[word] or ns.Alias("looks", word)
 end
 
--- A copy { Brightness, Contrast, Gamma } within range; nil when a number is missing.
 local function CleanLook(look)
 	if type(look) ~= "table" then
 		return nil
@@ -146,7 +110,6 @@ local function CleanLook(look)
 end
 P.CleanLook = CleanLook
 
--- Brightness, contrast and gamma the game has now (nil when one cannot be read).
 local function CurrentPicture()
 	local look = {}
 	for _, name in ipairs(LOOK_KEYS) do
@@ -155,20 +118,17 @@ local function CurrentPicture()
 	return CleanLook(look)
 end
 
--- The period in force: "day" unless a scheduled period is switched on and active.
 function P.Period()
 	local period = ns.Auto and ns.Auto.Period and ns.Auto.Period() or nil
 	return P.IsPeriod(period) and period or "day"
 end
 
--- Look chosen for a period (by default: Custom by day, Night at night).
 function P.Style(period)
 	local def = PERIODS[period] or PERIODS.day
 	local chosen = (ns.db or {})["look" .. def.slot]
 	return P.IsLook(chosen) and chosen or def.look
 end
 
--- Brightness, contrast and gamma of a period's look (by default, the current period).
 function P.LookValues(period, style)
 	period = period or P.Period()
 	style = style or P.Style(period)
@@ -181,10 +141,6 @@ function P.LookValues(period, style)
 		or { Brightness = P.NEUTRAL.Brightness, Contrast = P.NEUTRAL.Contrast, Gamma = P.NEUTRAL.Gamma }
 end
 
--- Adoption, once: the brightness, contrast and gamma the player already had become the
--- Custom look for the day, and it is selected. Nothing is written: the image stays exactly
--- the same. Core calls this on PLAYER_LOGIN before anything else, and everything that touches
--- the looks tries it first, so the CVars are read BEFORE they are written.
 function P.AdoptLook()
 	local db = ns.db
 	if not db or CleanLook(db.customDay) then
@@ -192,7 +148,7 @@ function P.AdoptLook()
 	end
 	local look = CurrentPicture()
 	if not look then
-		return false -- cannot be read yet: tried again next time
+		return false
 	end
 	db.customDay = look
 	if not P.IsLook(db.lookDay) then
@@ -201,8 +157,6 @@ function P.AdoptLook()
 	return true
 end
 
--- The values in values (a backup, or a capture without looks) become the Custom look of the
--- current period, and it is selected. Nothing is written.
 function P.AdoptLookFrom(values)
 	local db = ns.db
 	if not db then
@@ -223,20 +177,15 @@ function P.AdoptLookFrom(values)
 	return true
 end
 
--- Trying a look: picked in the panel, it is shown at once and there are 15 s to keep it.
--- Meanwhile the slot does NOT change (db.lookDay / db.lookNight keep the previous look): with
--- no answer, writing the look of the current period again is enough. db.lookTrial marks a
--- trial in progress, so it can be reverted after a reload.
 local TRIAL_SECONDS = 15
 P.TRIAL_SECONDS = TRIAL_SECONDS
-local trial = nil -- { period, style, before (capture from before), token, left }
+local trial = nil
 local trialToken = 0
 
 function P.TrialActive()
 	return trial ~= nil
 end
 
--- Look on trial, seconds left and period; nil when there is no trial.
 function P.TrialInfo()
 	if trial then
 		return trial.style, trial.left, trial.period
@@ -244,7 +193,6 @@ function P.TrialInfo()
 	return nil
 end
 
--- Ends the trial without writing anything. Returns what there was.
 local function EndTrial()
 	local done = trial
 	trial = nil
@@ -254,8 +202,6 @@ local function EndTrial()
 	return done
 end
 
--- Undo step for an image change. A look on trial is dropped and the step is the state from
--- BEFORE the trial (not the half-tried image).
 function P.PushUndoLook(label)
 	local done = trial and EndTrial() or nil
 	if done and ns.State and ns.State.Push then
@@ -271,8 +217,6 @@ local function CancelPendingPicture()
 	end
 end
 
--- Writes the look of the current period. The values are worked out when it runs (not when it
--- is requested): after combat, whatever is selected by then applies. onDone(summary, period).
 local function WriteLook(action, onDone, notice)
 	return ns.WhenSafe("look", function()
 		ns.Guard(function()
@@ -296,8 +240,6 @@ local function LookText(look)
 end
 P.LookText = LookText
 
--- " by day" / " at night", only while a scheduled period is switched on (otherwise there is
--- just the day).
 local function PeriodSuffix(period)
 	if ns.Auto and ns.Auto.Scheduled and ns.Auto.Scheduled() then
 		return L[(PERIODS[period] or PERIODS.day).suffixKey]
@@ -309,8 +251,6 @@ local function LookAction(id)
 	return L.UNDO_LOOK:format(P.LookName(id))
 end
 
--- Keeps the look on trial: it becomes the look of the period it was picked in. One undo step
--- (the state from before trying it).
 function P.KeepLook()
 	local db = ns.db
 	if not db or not trial then
@@ -327,7 +267,6 @@ function P.KeepLook()
 	return true
 end
 
--- Goes back to the look from before the trial. timeout: the 15 s ran out with no answer.
 function P.RevertLook(timeout)
 	if not ns.db or not trial then
 		return false
@@ -351,7 +290,6 @@ local function TrialTick(mine)
 	if not trial or trial.token ~= mine then
 		return
 	end
-	-- The image is not touched during a measurement: the countdown waits.
 	if not (ns.Bench and ns.Bench.IsRunning()) then
 		trial.left = trial.left - 1
 		if trial.left <= 0 then
@@ -365,8 +303,6 @@ local function TrialTick(mine)
 	end)
 end
 
--- After a reload or a logout with a trial in progress: nobody confirmed it, so the look that
--- was selected comes back.
 function P.FinishStaleTrial()
 	local db = ns.db
 	if not db or not db.lookTrial or trial then
@@ -381,8 +317,6 @@ function P.FinishStaleTrial()
 	return true
 end
 
--- /ef look <name>, the Custom button and any look picked in combat: applied directly, with
--- no countdown, leaving one undo step.
 function P.SetLook(id)
 	local db = ns.db
 	if not db or not P.IsLook(id) or Busy() then
@@ -394,7 +328,6 @@ function P.SetLook(id)
 	P.PushUndoLook(LookAction(id))
 	local key = "custom" .. SLOT[period]
 	if id == "custom" and not CleanLook(db[key]) then
-		-- No custom values for this period yet: the ones in use now count.
 		db[key] = CurrentPicture()
 	end
 	db["look" .. SLOT[period]] = id
@@ -405,9 +338,6 @@ function P.SetLook(id)
 	return id
 end
 
--- Panel buttons: a preset look is shown at once and opens the countdown "Keep this look?
--- (15)". With no answer the previous one comes back: that way an unusable image (too dark to
--- find the button) fixes itself.
 function P.TryLook(id)
 	local db = ns.db
 	if not db or not P.IsLook(id) or Busy() then
@@ -419,18 +349,16 @@ function P.TryLook(id)
 	end
 	local period = P.Period()
 	if trial and trial.period ~= period then
-		EndTrial() -- day turned to night mid-trial: start over
+		EndTrial()
 	end
 	local name = P.LookName(id)
 	if not trial and id == P.Style(period) then
-		-- Already the look in use: written again in case something moved it. No countdown.
 		CancelPendingPicture()
 		WriteLook(LookAction(id))
 		Refresh()
 		return id
 	end
 	if trial and id == P.Style(period) then
-		-- Picking the previous look during the trial is the same as "Go back".
 		P.RevertLook()
 		return id
 	end
@@ -454,7 +382,6 @@ function P.TryLook(id)
 	return id
 end
 
--- /ef night and the "Automatic night" checkbox. Off by default.
 function P.SetNightAuto(state)
 	local db = ns.db
 	if not db or Busy() then
@@ -493,8 +420,6 @@ function P.ToggleNightAuto()
 	return P.SetNightAuto(nil)
 end
 
--- Automatic change from day to night (or back): called by Auto. No undo step and, at most,
--- one chat line (only when something really changed). In combat, when it ends.
 function P.ApplyPeriod()
 	return WriteLook(L.ACTION_NIGHT, function(summary, period)
 		if summary.changed > 0 then
@@ -503,8 +428,6 @@ function P.ApplyPeriod()
 	end)
 end
 
--- Moving a brightness, contrast or gamma slider edits the Custom look of the current period
--- and selects it. With a look on trial, moving a slider counts as keeping it.
 local function EditCustom(name, value)
 	local db = ns.db
 	P.AdoptLook()
@@ -512,15 +435,12 @@ local function EditCustom(name, value)
 		P.KeepLook()
 	end
 	local period = P.Period()
-	-- Starts from what is on screen now (in case something moved a CVar from outside); in
-	-- combat the writes are queued, so it starts from the selected look.
 	local look = (not ns.InCombat() and CurrentPicture()) or P.LookValues(period)
 	look[name] = value
 	db["custom" .. SLOT[period]] = CleanLook(look)
 	db["look" .. SLOT[period]] = "custom"
 end
 
--- A live adjustment (the panel already limits the rate to about 5 per second).
 function P.SetPicture(name, value)
 	value = tonumber(value)
 	if not PICTURE[name] or not value or not ns.db then
@@ -542,7 +462,6 @@ function P.SetPicture(name, value)
 	end, notice)
 end
 
--- Preferred sharpening (0 = strongest, 2 = weakest): saved, and used by every profile.
 function P.SetSharpness(value)
 	return P.SetPicture("ResampleSharpness", value)
 end
@@ -558,7 +477,6 @@ function P.PictureValue(name)
 	return value
 end
 
--- /ef image: brightness 50, contrast 50, gamma 1.0 (the Neutral look) and sharpening 0.4.
 function P.NeutralImage()
 	local db = ns.db
 	if not db then
@@ -591,27 +509,6 @@ function P.NeutralImage()
 	end, L.COMBAT_PICTURE)
 end
 
----------------------------------------------------------------------------
--- Effects: the player's preferences, the same in every profile (Image tab)
---
--- RULE: untouched (nil), everything stays as without the preference. Either the addon does
--- not write that CVar (bloom, rain and snow, grey filter, camera), or it writes the usual
--- value (high FXAA, FSR, sharpening only when resampling). The default is stored as nil.
---
---   db.bloom          bloomUserMult 0.0-1.0
---   db.alwaysSharpen  ResampleAlwaysSharpen 1 (true) instead of 0
---   db.antialias      ffxAntiAliasingMode 0 none, 1 low FXAA, (nil = 2 high FXAA). Never 3 or 4.
---   db.resample       ResampleQuality 1 bilinear, 2 bicubic, (nil = 3 FSR)
---   db.weather        weatherDensity and RAIDweatherDensity 0-3 (nil = derived by the game)
---   db.noGrey         ffxDeath and ffxNether at 0 (true)
---   db.camera         cameraDistanceMaxZoomFactor 1.0-2.6
---
--- Profiles write them in their hidden layer (see P.Build), so they take the usual path: after
--- the controls, re-assert after 0.3 s and 1.5 s, combat queue.
--- The Lab wins: when it has a saving on the same CVar (antialiasing or resampling), its value
--- is written and the player's choice stays saved underneath (the panel says so).
----------------------------------------------------------------------------
-
 local AA_KEYS = { [0] = "AA_NONE", [1] = "AA_LOW", [2] = "AA_HIGH" }
 local RESAMPLE_KEYS = { [3] = "RESAMPLE_FSR", [2] = "RESAMPLE_BICUBIC", [1] = "RESAMPLE_BILINEAR" }
 local WEATHER_KEYS = { [0] = "WEATHER_NONE", [1] = "WEATHER_LITTLE", [2] = "WEATHER_NORMAL", [3] = "WEATHER_HEAVY" }
@@ -628,7 +525,6 @@ function P.WeatherName(value)
 	return WEATHER_KEYS[value] and L[WEATHER_KEYS[value]] or "?"
 end
 
--- Live sliders: db key -> CVar and range.
 local LIVE = {
 	bloom = { cvar = "bloomUserMult", min = 0, max = 1, step = 0.1 },
 	camera = { cvar = "cameraDistanceMaxZoomFactor", min = 1, max = 2.6, step = 0.1 },
@@ -644,12 +540,10 @@ local function LiveNumber(key, value)
 	return math.floor(value * 10 + 0.5) / 10
 end
 
--- Bloom chosen (nil = untouched).
 function P.Bloom()
 	return LiveNumber("bloom", ns.db and ns.db.bloom)
 end
 
--- Maximum camera distance chosen (nil = untouched).
 function P.Camera()
 	return LiveNumber("camera", ns.db and ns.db.camera)
 end
@@ -662,7 +556,6 @@ function P.NoGrey()
 	return ns.db ~= nil and ns.db.noGrey == true
 end
 
--- ffxAntiAliasingMode written by the profiles: 0, 1 or 2 (2 unless another was chosen).
 function P.AntiAlias()
 	local value = ns.db and ns.db.antialias
 	if value == 0 or value == 1 then
@@ -671,7 +564,6 @@ function P.AntiAlias()
 	return AA_FXAA_HIGH
 end
 
--- ResampleQuality written by the profiles that resample: 1, 2 or 3 (FSR unless another was chosen).
 function P.Resample()
 	local value = ns.db and ns.db.resample
 	if value == 1 or value == 2 then
@@ -680,7 +572,6 @@ function P.Resample()
 	return FSR
 end
 
--- Rain and snow chosen: 0-3 (nil = automatic, the game decides).
 function P.Weather()
 	local value = ns.db and ns.db.weather
 	if value == 0 or value == 1 or value == 2 or value == 3 then
@@ -689,7 +580,6 @@ function P.Weather()
 	return nil
 end
 
--- Value of a Lab saving on that CVar (nil when there is none): it rules over the preference.
 function P.MaskedBy(name)
 	local db = ns.db
 	local value = Lookup(db and db.overrides, name)
@@ -699,7 +589,6 @@ function P.MaskedBy(name)
 	return nil
 end
 
--- What the slider shows: the preference or, untouched, what the game has now.
 function P.LiveValue(key)
 	local def = LIVE[key]
 	if not def then
@@ -715,8 +604,6 @@ function P.LiveValue(key)
 	return math.max(def.min, math.min(def.max, value))
 end
 
--- Bloom and camera, live from their slider (like brightness, contrast and gamma): saved and
--- written now; from then on the profiles keep them.
 function P.SetLive(key, value)
 	local def = LIVE[key]
 	value = tonumber(value)
@@ -725,7 +612,7 @@ function P.SetLive(key, value)
 	end
 	value = math.max(def.min, math.min(def.max, value))
 	value = math.floor(value * 10 + 0.5) / 10
-	Remember({ def.cvar }) -- how it was before the first change
+	Remember({ def.cvar })
 	ns.db[key] = value
 	local pending = "pref:" .. key
 	local notice = not ns.IsPending(pending) and L.COMBAT_PICTURE or nil
@@ -745,7 +632,6 @@ local function MaskNotice(name, what)
 	end
 end
 
--- Edge smoothing: 0 none, 1 low, 2 high.
 function P.SetAntiAlias(value)
 	local db = ns.db
 	value = tonumber(value)
@@ -764,7 +650,6 @@ function P.SetAntiAlias(value)
 	return value
 end
 
--- Resampling: 3 FSR, 2 bicubic, 1 bilinear. Only matters in the profiles that resample.
 function P.SetResample(value)
 	local db = ns.db
 	value = tonumber(value)
@@ -786,7 +671,6 @@ function P.SetResample(value)
 	return value
 end
 
--- "Sharpen at 100% too": the sharpening pass even without resampling.
 function P.SetAlwaysSharpen(state)
 	local db = ns.db
 	if not db or Busy() then
@@ -810,7 +694,6 @@ end
 
 local WEATHER_NAMES = { "weatherDensity", "RAIDweatherDensity" }
 
--- Rain and snow: 0-3, or nil / "auto" to hand it back to the game.
 function P.SetWeather(value)
 	local db = ns.db
 	if not db or Busy() then
@@ -851,7 +734,6 @@ function P.SetWeather(value)
 	end
 	PushUndo(L.UNDO_WEATHER:format(P.WeatherName(value)))
 	if P.Weather() == nil then
-		-- What the game had decided: "Automatic" goes back to this.
 		db.weatherBase = {}
 		for _, name in ipairs(WEATHER_NAMES) do
 			local current = Cvar.Has(name) and Cvar.Read(name) or nil
@@ -867,8 +749,6 @@ function P.SetWeather(value)
 	return value
 end
 
--- "Remove the grey filter on death". Unticked, the game defaults come back and the addon
--- stops touching them.
 function P.SetNoGrey(state)
 	local db = ns.db
 	if not db or Busy() then
@@ -907,10 +787,6 @@ function P.SetNoGrey(state)
 	return false
 end
 
----------------------------------------------------------------------------
--- Looks and effects in captures (undo and saved setups)
----------------------------------------------------------------------------
-
 local function CopyMap(map)
 	if type(map) ~= "table" then
 		return nil
@@ -922,8 +798,6 @@ local function CopyMap(map)
 	return out
 end
 
--- With a look on trial, a capture stores the brightness, contrast and gamma of the previous
--- look (the trial does not count yet), not the half-tried ones. Never modifies values.
 function P.SettledPicture(values)
 	if not trial then
 		return values
@@ -941,8 +815,6 @@ function P.SettledPicture(values)
 	return out
 end
 
--- What a capture stores in state.image. With a look on trial the previous one is stored (the
--- trial does not count yet). period: whether the capture was made by day or at night.
 function P.ImageState()
 	local db = ns.db or {}
 	return {
@@ -963,16 +835,12 @@ function P.ImageState()
 	}
 end
 
--- Leaves looks and effects as the capture stored them. cvars: the CVars of the capture.
--- A capture without them (image == nil) leaves the preferences as they are, and its
--- brightness, contrast and gamma become the Custom look of the current period. Returns true
--- when the capture carried looks. Writes no CVar.
 function P.RestoreImageState(image, cvars)
 	local db = ns.db
 	if not db then
 		return false
 	end
-	EndTrial() -- what is being recovered rules
+	EndTrial()
 	if type(image) ~= "table" then
 		P.AdoptLookFrom(cvars)
 		return false
@@ -997,15 +865,6 @@ function P.RestoreImageState(image, cvars)
 	return true
 end
 
--- Values of a capture ready to be written with a profile active, as far as looks and effects
--- go. Never modifies values.
---   * Preferences set by hand rule over whatever the capture holds, as the profile id would
---     write them (like the fog): an old capture does not quietly undo them. When the Lab has
---     a saving on that CVar it is left alone here (the Lab layer is written afterwards).
---   * image (the capture's state.image, when it has one): brightness, contrast and gamma are
---     put back as they are, unless the capture is from the other period (made by day and it
---     is night now, or the reverse, with automatic night): then the look of the current
---     period counts, not the time the capture was made.
 function P.PrefValues(values, id, image)
 	local out = {}
 	for name, value in pairs(type(values) == "table" and values or {}) do
@@ -1029,9 +888,6 @@ function P.PrefValues(values, id, image)
 	return out
 end
 
--- A capture made BEFORE the player touched an effect does not hold its value (it was not
--- managed then). Going back to it, the effect returns to how it was before the first change.
--- Never modifies values.
 function P.ExtraValues(values, hasImage)
 	local out = {}
 	for name, value in pairs(type(values) == "table" and values or {}) do
@@ -1051,10 +907,9 @@ end
 local IMAGE_STATE_KEYS = { "lookDay", "lookNight", "customDay", "customNight", "nightAuto", "bloom",
 	"camera", "alwaysSharpen", "noGrey", "antialias", "resample", "weather" }
 
--- Two equal state.image tables (so steps that change nothing are neither stacked nor undone).
 function P.SameImageState(a, b)
 	if type(a) ~= "table" or type(b) ~= "table" then
-		return true -- one of the captures has no looks: they cannot be compared
+		return true
 	end
 	local function Same(x, y)
 		if type(x) == "table" or type(y) == "table" then

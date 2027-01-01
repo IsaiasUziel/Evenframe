@@ -1,6 +1,3 @@
--- Language: English by default on every client, Spanish by choice, and the Spanish words
--- for commands. This is the one suite (with the locale one) that holds Spanish text.
-
 local H = ...
 local World, check, eq, scenario = H.World, H.check, H.eq, H.scenario
 
@@ -78,7 +75,6 @@ scenario("language: /ef lang", function()
 	H.run(w, "nothing-like-this")
 	check("unknown command, in Spanish", w.logHas('No conozco "nothing-like-this"', from))
 
-	-- Every way of naming a language.
 	for _, case in ipairs({ { "en", "en" }, { "es", "es" }, { "EN", "en" }, { "spanish", "es" }, { "English", "en" },
 		{ "español", "es" }, { "ingles", "en" }, { "espanol", "es" }, { "inglés", "en" }, { "castellano", "es" },
 		{ "  en  ", "en" } }) do
@@ -119,7 +115,6 @@ scenario("language: kept between sessions, and the panel follows after a reload"
 	eq("each language is listed under its own name", ui.language.buttons[1].label:GetText() .. " " .. ui.language.buttons[2].label:GetText(),
 		"English Español")
 	eq("choices by id", ui.language.buttons[1].value .. " " .. ui.language.buttons[2].value, "en es")
-	-- Every page builds and refreshes in Spanish, tooltips included.
 	for _, id in ipairs({ "profiles", "image", "saved", "measure", "lab", "options" }) do
 		ns.Panel.Show(id)
 		eq("tab by id in Spanish: " .. id, ns.Panel.CurrentTab(), id)
@@ -129,7 +124,6 @@ scenario("language: kept between sessions, and the panel follows after a reload"
 	H.run(again, "diag")
 	check("the diagnosis names the language", again.logHas("Español", from))
 
-	-- Back to English from the panel.
 	ns.Panel.Show("options")
 	from = #again.log + 1
 	again.click(ui.language.buttons[1])
@@ -186,7 +180,6 @@ scenario("language: a missing text falls back to English, a broken choice to the
 	eq("the languages offered", table.concat(names, " "), "en=English es=Español")
 	w.finalChecks()
 
-	-- Saved data with a language that does not exist (hand-edited, or from a later version).
 	for _, broken in ipairs({ "fr", "ES", "", 5, true }) do
 		local saved = World.deepcopy(w.ns.db)
 		saved.lang = broken
@@ -277,8 +270,6 @@ scenario("language: the Spanish words work in both languages, and so do the Engl
 		eq(tag .. "minimapa", db.minimap.hide and true or false, not hidden)
 		H.run(w, "minimap")
 
-		-- The rest of the Spanish command words: each one is understood (what the command does
-		-- belongs to the other suites).
 		for _, word in ipairs({ "ayuda", "historial", "memoria", "imagen", "noche", "medir", "parar", "comparar", "parar",
 			"laboratorio", "laboratorio parar", "configurar", "restaurar", "estilo", "nivel", "idioma" }) do
 			local from = #w.log + 1
@@ -301,8 +292,6 @@ scenario("language: the Spanish words work in both languages, and so do the Engl
 		end
 		H.run(w, "estilo personal")
 		eq(tag .. "/ef estilo personal", db.lookDay, "custom")
-		-- Every Spanish word the locale declares is one of those used above: none is added
-		-- without a test, and none tested here has gone missing.
 		for group, expected in pairs(DECLARED) do
 			local got = {}
 			for word in pairs(ns.Aliases[group] or {}) do

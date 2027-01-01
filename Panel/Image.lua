@@ -1,26 +1,14 @@
--- Evenframe panel, Image page, split in two sub-pages with a selector on top:
---   light    image looks with their keep-or-go-back countdown, automatic night, brightness,
---            contrast, gamma, bloom and fog
---   effects  sharpening, edge smoothing, resampling, rain and snow, grey filter on death
---            and camera distance
--- Measures (y relative to each container, which is 508 x 434 and starts at y -32):
---   light    0 heading and status - -20 looks - -48 keep / go back - -76 automatic night
---            -108 brightness | contrast - -170 gamma | bloom - -242 fog - -296 note
---   effects  0 sharpening - -58 sharpen at 100% - -92 smoothing | resampling - -140 notice
---            (up to three lines) - -180 rain and snow - -232 grey filter - -264 camera
---            -326 note
-
 local _, ns = ...
 local W, L, Panel = ns.W, ns.L, ns.Panel
 
 local GOLD, GREY = W.HEX_GOLD, W.HEX_GREY
 local INNER = Panel.INNER
 local SUB_TOP = -32
-local SUB_HEIGHT = Panel.PAGE_HEIGHT + SUB_TOP -- 434
-local COL2 = 262 -- second column (two pieces of 246 with 16 between them)
+local SUB_HEIGHT = Panel.PAGE_HEIGHT + SUB_TOP
+local COL2 = 262
 local SUBS = { "light", "effects" }
 local SUB_DEFAULT = "light"
-local WRITE_EVERY = 0.2 -- seconds between two writes of the same slider
+local WRITE_EVERY = 0.2
 
 Panel.IMAGE_LAYOUT = { width = INNER, height = Panel.PAGE_HEIGHT, subTop = SUB_TOP, subHeight = SUB_HEIGHT }
 
@@ -46,7 +34,6 @@ local function ShowSub(ui)
 	ui.subChoice:Set(ui.sub)
 end
 
--- Look in use, keep / go back bar and status line ("Now: day - Vivid look").
 local function RefreshLooks(ui)
 	local P, db = ns.Profiles, ns.db
 	local period = P.Period()
@@ -86,7 +73,6 @@ local function RefreshNote(ui)
 	local P, db = ns.Profiles, ns.db
 	local combat = ns.InCombat() and (GOLD .. L.IMG_COMBAT .. "|r") or nil
 
-	-- Light
 	local lines = {}
 	if db.nightAuto == true then
 		lines[#lines + 1] = L.IMG_NIGHT_NOTE:format(P.LookName(P.Style("day")), P.LookName(P.Style("night")),
@@ -103,7 +89,6 @@ local function RefreshNote(ui)
 	lines[#lines + 1] = combat
 	ui.noteLight:SetText(table.concat(lines, "\n"))
 
-	-- Effects: says so when the Lab hides a choice (its savings rule).
 	local masked = {}
 	local aa, resample = P.MaskedBy("ffxAntiAliasingMode"), P.MaskedBy("ResampleQuality")
 	if aa ~= nil then
@@ -168,14 +153,12 @@ local function Build(page)
 	end
 	local light, effects = ui.pages.light, ui.pages.effects
 
-	-- At most one write per slider every WRITE_EVERY seconds (each write costs a frame).
 	local pending, scheduled = {}, false
 	local function Flush()
 		scheduled = false
 		if next(pending) == nil then
 			return
 		end
-		-- Moving brightness, contrast or gamma with a look on trial counts as keeping it.
 		if P.TrialActive() and (pending.Brightness or pending.Contrast or pending.Gamma) then
 			P.KeepLook()
 		end
@@ -203,9 +186,6 @@ local function Build(page)
 		end
 	end
 
-	-----------------------------------------------------------------------
-	-- Light
-	-----------------------------------------------------------------------
 	W.Label(light, L.IMG_LOOK_HEADING, 0, 0)
 	ui.status = Panel.OneLine(W.Text(light, W.FONT_SMALL, nil, 380, "RIGHT"))
 	ui.status:SetPoint("TOPRIGHT", light, "TOPRIGHT", 0, -1)
@@ -272,7 +252,6 @@ local function Build(page)
 		ui.sliders[#ui.sliders + 1] = holder
 	end
 
-	-- Fog: one preference for every profile (compute effects 1 or 0).
 	W.Separator(light, -232, INNER)
 	local fogLabel = W.Label(light, L.IMG_FOG, 0, -242)
 	local fogHelp = W.Text(light, W.FONT_MUTED, L.IMG_FOG_HELP)
@@ -288,11 +267,6 @@ local function Build(page)
 	ui.noteLight = W.Text(light, W.FONT_SMALL, nil, INNER)
 	ui.noteLight:SetPoint("TOPLEFT", light, "TOPLEFT", 0, -296)
 
-	-----------------------------------------------------------------------
-	-- Effects
-	-----------------------------------------------------------------------
-	-- Sharpening: the game's value runs backwards (0 = the sharpest). The bar shows
-	-- 2 - value so that "sharper" is to the right, as in the game's own menu.
 	local sharp = W.Slider(effects, {
 		label = L.IMG_SHARPNESS, min = 0, max = 2, step = 0.1, width = 330,
 		left = L.IMG_SOFTER, right = L.IMG_SHARPER, tip = L.IMG_SHARPNESS_TIP,
@@ -389,7 +363,6 @@ end
 local function Refresh(ui)
 	local P, db = ns.Profiles, ns.db
 	ShowSub(ui)
-	-- A slider is not overwritten while the player is moving it.
 	if Panel.Now() - ui.lastInput > 1 then
 		for _, holder in ipairs(ui.sliders) do
 			local value
@@ -416,7 +389,6 @@ local function Refresh(ui)
 	RefreshNote(ui)
 end
 
--- Sub-page of Image: "light" or "effects". Remembered in EvenframeDB.panel.imageSub.
 function Panel.SelectImageSub(id)
 	local ui = Panel.Ui("image")
 	if not ui or not ui.pages[id] then

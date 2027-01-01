@@ -1,8 +1,3 @@
--- Evenframe: textos en español. Un texto que falte aquí sale en inglés.
--- Normas: claves en MAYÚSCULAS_CON_GUIONES. Un texto que se usa con string.format escribe el
--- signo de porcentaje como %%; uno que se usa tal cual, como %. "|cffrrggbb" y "|r" son los
--- códigos de color del juego.
-
 local _, ns = ...
 
 ns.Locales = ns.Locales or {}
@@ -11,9 +6,6 @@ ns.Locales.esES = L
 
 L.LANGUAGE_NAME = "Español"
 
--- Capitales, para el perfil Ciudad automático: nombres de zona tal como los muestra el juego
--- en español, en minúsculas y sin las palabras opcionales de prefixes. lower: mayúsculas
--- fuera de ASCII que string.lower no convierte.
 ns.CityNames = ns.CityNames or {}
 ns.CityNames.esES = {
 	names = { "ventormenta", "forjaz", "cima del trueno", "entrañas", "lunargenta" },
@@ -22,8 +14,6 @@ ns.CityNames.esES = {
 	lower = { ["Ñ"] = "ñ" },
 }
 
--- Palabras en español que los comandos aceptan además de las inglesas, sea cual sea el idioma
--- elegido. Se escriben en minúsculas y sin tildes: lo tecleado se compara así.
 ns.Aliases = ns.Aliases or {}
 ns.Aliases.profiles = {
 	nitido = "sharp", n = "sharp", equilibrado = "balanced", e = "balanced", eq = "balanced",
@@ -46,7 +36,6 @@ ns.Aliases.words = {
 }
 ns.Aliases.languages = { ingles = "en", espanol = "es", ["español"] = "es", castellano = "es" }
 
--- Core
 L.CHANGES_ONE = "%d cambio"
 L.CHANGES_MANY = "%d cambios"
 L.CORE_ERROR = "|cffff5555error interno|r: %s (detalles en /ef diag)"
@@ -54,7 +43,6 @@ L.REASSERT_SOME_CHANGE = "un cambio"
 L.OTHER_ADDON_NOTICE = "|cffffaa00%s|r también está cargado y aplica sus propios ajustes gráficos. Dos addons escribiendo los mismos ajustes se deshacen el trabajo entre sí: usa solo uno a la vez."
 L.SNAPSHOT_FALLBACK_NAME = "Configuración %d"
 
--- Profiles
 L.PROFILE_SHARP = "Nítido"
 L.PROFILE_SHARP_DESC = "Máxima nitidez para el mundo abierto."
 L.PROFILE_SHARP_TIP = "Escala 100% y más detalle a lo lejos. Se ve mejor, pero es el que menos FPS da."
@@ -157,7 +145,6 @@ L.ACTION_LAB_CLEAR = "Quitar optimizaciones"
 L.LAB_SAVINGS_CLEARED = "Optimizaciones del laboratorio quitadas (%s): vuelven los valores de tu perfil."
 L.COMBAT_LAB_CLEAR = "Estás en combate: quitaré las optimizaciones al salir."
 
--- Image
 L.LOOK_CUSTOM = "Personal"
 L.LOOK_NEUTRAL = "Neutro"
 L.LOOK_NEUTRAL_TIP = "La imagen tal como la pensó el juego."
@@ -230,7 +217,6 @@ L.NO_GREY_SET = "Sin filtro gris al morir: la pantalla conserva el color cuando 
 L.UNDO_GREY = "Filtro gris al morir"
 L.GREY_SET = "Filtro gris al morir: vuelve el valor por defecto del juego."
 
--- State
 L.STATE_DEFAULT_ACTION = "Configuración"
 L.STATE_RENDERER_CHANGED = "Opciones del renderizador cambiadas: %s para que surtan efecto."
 L.UNDO_NOTHING = "No hay cambios para deshacer."
@@ -248,7 +234,6 @@ L.COMBAT_SNAPSHOT = "Estás en combate: aplicaré la configuración al salir."
 L.SNAPSHOT_APPLIED = "Configuración |cffffd200%s|r aplicada (%s)."
 L.SNAPSHOT_DELETED = "Configuración borrada: %s."
 
--- Auto
 L.AUTO_DEFAULT_ACTIVATED = "Perfil por defecto |cffffd200%s|r activado."
 L.AUTO_CAPITAL = "Capital detectada (%s): perfil |cffffd200%s|r para ir fluido entre multitudes."
 L.AUTO_OUTSIDE = "Perfil |cffffd200%s|r activado (fuera de capitales)."
@@ -259,7 +244,6 @@ L.AUTO_OFF = "Modo ciudad automático |cffff7777desactivado|r."
 L.NIGHT_SOURCE_CLOCK = "hora del servidor (GetGameTime)"
 L.NIGHT_SOURCE_NONE = "sin datos"
 
--- Bench
 L.BENCH_TOO_SHORT = "Medición demasiado corta o sin cuadros suficientes; prueba otra vez."
 L.BENCH_RESULT = "Resultado (%d s, %s, %s, escala %d%%):"
 L.BENCH_RESULT_DETAIL = "%.1f fps de media, 1%% bajo %.0f fps, mediana %.1f ms, tirones %.1f%%."
@@ -327,7 +311,6 @@ L.MEMORY_SAVED_NOTE = "Queda guardado al hacer /reload (o al salir del juego)."
 L.OVERLAY_SHOWN = "Contador de FPS visible (arrástralo para moverlo)."
 L.OVERLAY_HIDDEN = "Contador de FPS oculto."
 
--- Lab
 L.LAB_TITLE = "Laboratorio"
 L.LAB_PHASE_CURRENT = "valor actual"
 L.LAB_PHASE_CHEAP = "valor barato"
@@ -397,7 +380,6 @@ L.LAB_PROGRESS_MEASURING = "midiendo %d/%d s"
 L.LAB_PROGRESS = "Probando %d/%d: %s, %s (%d/%d), %s."
 L.LAB_NO_RESULTS = "Aún no hay resultados del Laboratorio: pulsa Probar ajustes."
 
--- Panel
 L.YES = "sí"
 L.NO = "no"
 L.DATE_SHORT = "%d/%m %H:%M"
@@ -421,7 +403,6 @@ L.TAB_OPTIONS_TIP = "Frecuencia de tu pantalla, idioma, botón del minimapa, con
 L.BUTTON_UNDO = "Deshacer"
 L.LIST_AND = " y "
 
--- PanelProfiles
 L.PRO_HEADING = "Perfil"
 L.PRO_CLICK_HINT = "Clic en una tarjeta para aplicarla"
 L.PRO_TIP_BASE = " Al elegirlo también queda como perfil por defecto."
@@ -453,7 +434,6 @@ L.PRO_STATUS_LAB_ONE = " Laboratorio: %d optimización."
 L.PRO_STATUS_LAB_MANY = " Laboratorio: %d optimizaciones."
 L.PRO_STATUS_LAST = "Última medición: %.1f fps, 1%% bajo %.0f, tirones %.1f%% (%s, %s)."
 
--- PanelImage
 L.IMG_SUB_LIGHT = "Luz"
 L.IMG_SUB_LIGHT_TIP = "Estilos de imagen, brillo, contraste, gamma, resplandor y niebla."
 L.IMG_SUB_EFFECTS = "Efectos"
@@ -565,7 +545,6 @@ L.IMG_SCALE_FULL = "Escala actual 100%: sin reescalado, la nitidez no cambia nad
 L.IMG_SAVED_SHARPNESS = "Nitidez guardada: %.1f. Cámara y resplandor: sin tocarlos, Evenframe no los escribe."
 L.IMG_LAB_NO_SHARPEN = "El Laboratorio quitó el pase de nitidez; mover la nitidez lo vuelve a poner."
 
--- PanelSaved
 L.SAV_HEADING = "Guardar la configuración actual"
 L.SAV_INTRO = "Guarda cómo está todo ahora (gráficos, perfil, nivel, Hz, nitidez y opciones) para volver aquí cuando quieras."
 L.SAV_NAME = "Nombre"
@@ -593,7 +572,6 @@ L.SAV_BACKUP = "Respaldo del %s (%d ajustes)."
 L.SAV_NO_BACKUP = "Sin respaldo."
 L.SAV_FOOT = "Deshacer recuerda tus últimos %d cambios (perfiles, imagen, opciones, configuraciones). Los cambios automáticos de la ciudad no cuentan."
 
--- PanelMeasure
 L.BUTTON_STOP = "Parar"
 L.MEA_COL_PROFILE = "Perfil"
 L.MEA_COL_ZONE = "Zona"
@@ -640,7 +618,6 @@ L.MEA_RENDERER_TIP = "Enciende 4 opciones del renderizador que el juego trae act
 L.MEA_RENDERER_MISSING = "Este cliente no tiene estas opciones."
 L.MEA_RENDERER_RESTART = "Requiere reinicio: %s."
 
--- PanelLab
 L.LABP_COL_USE = "Usar"
 L.LABP_COL_SETTING = "Ajuste"
 L.LABP_COL_CHANGE = "Cambio"
@@ -673,7 +650,6 @@ L.LABP_ACTIVE = "Optimizaciones activas: %s."
 L.LABP_SKIPPED = "No probados: %s."
 L.LABP_AT_REFRESH = "Corrió a tu frecuencia de refresco (%d Hz): aquí no puede verse ahorro. Repítela en un sitio más pesado."
 
--- PanelOptions
 L.OPT_HZ = "Frecuencia de tu pantalla"
 L.OPT_HZ_HELP = "el juego no la detecta: elige la de tu pantalla"
 L.OPT_HZ_VALUE = "%d Hz"
@@ -699,7 +675,6 @@ L.OPT_SETUP_PENDING = "Pendiente: todavía no se ha aplicado nada."
 L.OPT_UNINSTALL = "Antes de desinstalar"
 L.OPT_UNINSTALL_TEXT = "Los ajustes gráficos los guarda el juego, no el addon: se quedan como están aunque desactives o borres Evenframe. Para recuperar los tuyos, restáuralos primero (este botón, la pestaña Guardados o /ef restore) y solo después quita el addon."
 
--- Setup
 L.SETUP_TITLE = "configuración inicial"
 L.SETUP_CLOSE_TIP = "Cierra la configuración sin aplicar nada. Puedes lanzarla después desde la pestaña Opciones o con /ef setup."
 L.SETUP_INTRO = "Tus ajustes gráficos actuales están guardados, y todavía no se ha cambiado nada.\n\nPrimero, la frecuencia de tu pantalla: el juego no la detecta y los topes de FPS se calculan con ella. Después, una medición de %d segundos, con los ajustes que tienes ahora, para recomendar un nivel de calidad para este equipo."
@@ -738,7 +713,6 @@ L.SETUP_CLOSED_PENDING = "No se ha cambiado nada. La configuración inicial qued
 L.SETUP_OFFER = "Te doy la bienvenida. Tus ajustes gráficos actuales están guardados y no se ha cambiado nada: la configuración inicial mide este equipo y recomienda un nivel de calidad."
 L.SETUP_OFFER_LATER = "Tus ajustes gráficos actuales están guardados y no se ha cambiado nada. Cuando estés fuera de combate y de una estancia, lanza la configuración inicial con /ef setup."
 
--- UI
 L.PICK_BUSY = "Hay una medición en curso. Espera a que termine o usa /ef stop."
 L.PICK_SETUP_OPEN = "La configuración inicial está abierta: termínala o cierra su ventana primero."
 L.UNDO_PROFILE = "Perfil %s"

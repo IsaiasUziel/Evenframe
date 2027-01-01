@@ -1,21 +1,8 @@
--- Evenframe test harness: a simulated game client (no game needed).
--- It fakes C_CVar (with a log of every write), CreateFrame, C_Timer, events and slash
--- commands, loads the addon files in the order of the .toc and fires the login events.
---
---   local World = dofile("tests/world.lua")
---   local w = World.New({ ... })   -- see the options below
---   w.login()
---   w.slash("sharp")
---
--- Every World.New replaces the fake globals, so one world is alive at a time.
-
 local World = {}
 
 local HERE = (debug.getinfo(1, "S").source:match("^@(.*)/[^/]*$")) or "."
 World.HERE = HERE
 
--- Which addon to load. EVENFRAME_ADDON_DIR points the suites at a changed copy of the addon
--- (tests/mutations.lua does that to prove the suites notice a defect).
 local elsewhere = os.getenv("EVENFRAME_ADDON_DIR")
 World.ADDON = {
 	dir = (elsewhere and elsewhere ~= "") and (elsewhere:gsub("/*$", "/")) or (HERE .. "/../"),
@@ -24,10 +11,6 @@ World.ADDON = {
 	db = "EvenframeDB",
 	slash = "EVENFRAME",
 }
-
----------------------------------------------------------------------------
--- Checks
----------------------------------------------------------------------------
 
 local realPrint = print
 World.print = realPrint
@@ -97,7 +80,6 @@ function World.scenario(name, fn)
 	realPrint(("%s %s"):format(fail == before and "ok  " or "FAIL", name))
 end
 
--- Prints the totals and returns the exit code.
 function World.report(title)
 	realPrint(("%s: %d checks passed, %d failed"):format(title or "tests", pass, fail))
 	return fail == 0 and 0 or 1
@@ -107,15 +89,9 @@ function World.counts()
 	return pass, fail
 end
 
--- A field a test reads from a fake widget: nil when the addon never set it (plain indexing
--- would return the fake's catch-all method instead).
 function World.field(object, key)
 	return rawget(object, key)
 end
-
----------------------------------------------------------------------------
--- Reading the .toc
----------------------------------------------------------------------------
 
 function World.tocFiles(addon)
 	addon = addon or World.ADDON
@@ -131,10 +107,6 @@ function World.tocFiles(addon)
 	end
 	return files, fields
 end
-
----------------------------------------------------------------------------
--- Client CVars: the values a freshly installed game could have (value, default).
----------------------------------------------------------------------------
 
 local INITIAL = {
 	RenderScale = { "1", "1" }, maxFPS = { "100", "100" }, useMaxFPS = { "0", "0" }, maxFPSBk = { "30", "30" },
@@ -156,31 +128,6 @@ local INITIAL = {
 }
 World.INITIAL = INITIAL
 
----------------------------------------------------------------------------
--- The simulated world
----------------------------------------------------------------------------
-
--- opts:
---   addon      which addon to load (World.ADDON by default)
---   db(w, P)   returns the saved data the session starts with (or nil: a new install)
---   zone       name of the zone the player is in
---   window     { x, y }: size of the game window in pixels (2560 x 1440 by default)
---   cvars      starting values (name -> value); defaults (name -> game default)
---   missing    CVars this client does not have; locked: CVars the client locks
---   names      fixed list of client CVars (otherwise: everything the addon manages)
---   extra      more client CVars (name -> { value, default })
---   inherit    an earlier world: its CVar values carry over, as after a /reload
---   supports(name, value, raid)  false when the game does not support that value here
---   derive     "sync" or "delayed": the game re-derives hidden CVars from compute effects
---   stomp      name -> value the game overwrites one frame after a quality control is written
---   dayTime    "ok", "error", "odd" or nil (C_DateAndTime.IsDayTime); clock: GetGameTime exists
---   noDiel     registering DIEL_CYCLE_CHANGED raises an error
---   vsync      value of the read-only vsync CVar
---   mac        IsMacClient() answers true
---   popups     confirmation dialogs exist (w.popup holds the one on screen)
---   tooltips   GameTooltip exists (w.tooltip holds its lines)
---   minimap    the minimap exists
---   loaded     name -> true: other addons that are loaded
 function World.New(opts)
 	opts = opts or {}
 	local addon = opts.addon or World.ADDON
@@ -190,7 +137,6 @@ function World.New(opts)
 	local window = opts.window or { x = 2560, y = 1440 }
 	w.window = window
 
-	-- CVars ----------------------------------------------------------------
 	function w.define(name, value, default)
 		w.cvars[name:lower()] = { name = name, value = tostring(value), default = tostring(default or value) }
 	end
@@ -198,7 +144,6 @@ function World.New(opts)
 		local entry = w.cvars[name:lower()]
 		return entry and entry.value or nil
 	end
-	-- A change made by the game or by the player with /console: not a write of the addon.
 	function w.raw(name, value)
 		local entry = w.cvars[name:lower()]
 		if entry then
@@ -241,7 +186,6 @@ function World.New(opts)
 			w.writeLog[#w.writeLog + 1] = ("%s: %s -> %s"):format(entry.name, entry.value, tostring(value))
 			w.allWrites[#w.allWrites + 1] = w.writeLog[#w.writeLog]
 			local stored = tostring(value)
-			-- opts.clamp(name, value) -> the value the game really keeps.
 			if opts.clamp then
 				local kept = opts.clamp(entry.name, stored)
 				if kept ~= nil then
@@ -249,8 +193,6 @@ function World.New(opts)
 				end
 			end
 			entry.value = stored
-			-- opts.stomp: after a quality control is written, the game re-derives one frame later
-			-- and overwrites those CVars (name -> value), as it does with the hidden ones.
 			if opts.stomp and (key:find("^graphics") or key:find("^raidgraphics")) then
 				w.seq = w.seq + 1
 				w.timers[#w.timers + 1] = { at = w.now + 0.1, seq = w.seq, fn = function()
@@ -260,9 +202,6 @@ function World.New(opts)
 					w.stomped = (w.stomped or 0) + 1
 				end }
 			end
-			-- opts.derive: like the game, writing the control re-derives its hidden CVars. "sync":
-			-- at that very moment. "delayed": also once more a frame later, overwriting what the
-			-- addon wrote on top (shadows and Lab savings).
 			if w.derive and key == "graphicscomputeeffects" then
 				local function Derive(stomp)
 					local level = tonumber(entry.value) or 0
@@ -287,7 +226,6 @@ function World.New(opts)
 			end
 			return true
 		end,
-		-- value, defaultValue, isStoredServerAccount, isStoredServerCharacter, isLockedFromUser, isSecure, isReadOnly
 		GetCVarInfo = function(name)
 			local key = tostring(name):lower()
 			local entry = w.cvars[key]
@@ -303,7 +241,6 @@ function World.New(opts)
 	}
 	GetCVar, SetCVar = nil, nil
 
-	-- Time and timers --------------------------------------------------------
 	C_Timer = {
 		After = function(seconds, fn)
 			w.seq = w.seq + 1
@@ -342,8 +279,6 @@ function World.New(opts)
 		runDue(target)
 		w.now = target
 	end
-	-- Frames drawn: moves the clock and calls the OnUpdate scripts (measurements).
-	-- dt: seconds per frame (1 / fps).
 	function w.frames_for(seconds, dt)
 		dt = dt or 0.05
 		local steps = math.floor(seconds / dt + 0.5)
@@ -360,7 +295,6 @@ function World.New(opts)
 		end
 	end
 
-	-- Widgets ----------------------------------------------------------------
 	local NewFrame
 	NewFrame = function(parent, kind, name)
 		local frame = { __scripts = {}, __events = {}, __shown = true, __parent = parent, __kind = kind, __points = {},
@@ -484,8 +418,6 @@ function World.New(opts)
 			return self.__shown
 		end
 		setmetatable(frame, { __index = function(_, key)
-			-- Only names shaped like widget methods (SetAlpha, EnableMouse...) answer; a field
-			-- the addon has not set (lower case: tipHooked, label...) reads as nil, as in the game.
 			if type(key) ~= "string" or not key:find("^%u") then
 				return nil
 			end
@@ -527,7 +459,6 @@ function World.New(opts)
 			end
 		end
 	end
-	-- A click on a fake button, checkbox or card.
 	function w.click(widget, checked)
 		if widget.__kind == "CheckButton" then
 			if checked == nil then
@@ -541,7 +472,6 @@ function World.New(opts)
 		end
 	end
 
-	-- The rest of the game API ------------------------------------------------
 	print = function(...)
 		local parts = {}
 		for index = 1, select("#", ...) do
@@ -658,9 +588,6 @@ function World.New(opts)
 	else
 		StaticPopupDialogs, StaticPopup_Show = nil, nil
 	end
-	-- Day and night. opts.dayTime: "ok" (IsDayTime returns w.isDay), "error" (it raises),
-	-- "odd" (it does not return a boolean) or nil (it does not exist). opts.clock: GetGameTime
-	-- exists (w.hour, w.minute).
 	if opts.dayTime == "ok" then
 		C_DateAndTime = { IsDayTime = function()
 			return w.isDay
@@ -683,7 +610,6 @@ function World.New(opts)
 	else
 		GetGameTime = nil
 	end
-	-- Movement, for the Lab (it pauses while the player moves).
 	GetUnitSpeed = function()
 		return w.speed
 	end
@@ -692,7 +618,6 @@ function World.New(opts)
 	_G["SLASH_" .. addon.slash .. "1"], _G["SLASH_" .. addon.slash .. "2"] = nil, nil
 	_G[addon.db] = nil
 
-	-- Loading the addon --------------------------------------------------------
 	local ns = {}
 	w.ns = ns
 	for _, file in ipairs(World.tocFiles(addon)) do
@@ -703,13 +628,11 @@ function World.New(opts)
 		chunk(addon.name, ns)
 	end
 	local P = ns.Profiles
-	-- A text key no language defines is a test failure wherever it happens.
 	w.missingTexts = {}
 	ns.OnMissingText = function(key)
 		w.missingTexts[#w.missingTexts + 1] = tostring(key)
 	end
 
-	-- Client CVars: everything the addon manages except the "missing" ones.
 	local missing = { bloomenable = true }
 	for _, name in ipairs(opts.missing or {}) do
 		missing[name:lower()] = true
@@ -739,7 +662,6 @@ function World.New(opts)
 			w.cvars[name:lower()].default = tostring(value)
 		end
 	end
-	-- opts.inherit: another session (like a /reload: the CVars stay as they were).
 	if opts.inherit then
 		for key, entry in pairs(opts.inherit.cvars) do
 			if w.cvars[key] then
@@ -747,7 +669,6 @@ function World.New(opts)
 			end
 		end
 	end
-	-- opts.exact: exact values of any CVar (lower-case key), after all of the above.
 	for key, value in pairs(opts.exact or {}) do
 		if w.cvars[key] then
 			w.cvars[key].value = value
@@ -756,7 +677,6 @@ function World.New(opts)
 	if opts.db then
 		_G[addon.db] = opts.db(w, P)
 	end
-	-- opts.manual: what the player changed by hand (/console) after the last profile.
 	for name, value in pairs(opts.manual or {}) do
 		w.raw(name, value)
 	end
@@ -789,7 +709,6 @@ function World.New(opts)
 		w.fire("PLAYER_REGEN_ENABLED")
 		w.advance(3)
 	end
-	-- Hovers every widget that has a tooltip, so a broken tooltip text fails here.
 	function w.hoverAll()
 		local count = 0
 		for _, frame in ipairs(w.frames) do
@@ -800,8 +719,6 @@ function World.New(opts)
 		end
 		return count
 	end
-	-- Writes that must never happen, whatever the scenario: a CVar the addon does not manage
-	-- or is barred from, and the values known to cause trouble in this client.
 	function w.unsafeWrites()
 		local bad, managed, renderer = {}, {}, {}
 		for _, name in ipairs(P.ManagedNames(true)) do
@@ -829,8 +746,6 @@ function World.New(opts)
 		end
 		return bad
 	end
-	-- No Lua error caught by the addon, no text key left undefined, backup untouched, and
-	-- nothing written that must never be.
 	function w.finalChecks()
 		local unsafe = w.unsafeWrites()
 		World.check("no unsafe write", #unsafe == 0, unsafe[1])

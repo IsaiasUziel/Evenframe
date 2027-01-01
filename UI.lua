@@ -1,8 +1,3 @@
--- Evenframe: ways in and commands.
---   /ef and /evenframe, the minimap button (own, no libraries), the addon menu next to the
---   minimap (AddonCompartmentFunc), Options > AddOns, confirmation dialogs, help and
---   diagnosis. The panel itself lives in Panel.lua and Panel/.
-
 local _, ns = ...
 local L = ns.L
 local Cvar = ns.Cvar
@@ -30,12 +25,6 @@ local function When(t, long)
 	return date(long and L.DATE_LONG or L.DATE_SHORT, t)
 end
 
----------------------------------------------------------------------------
--- Picking a profile (panel cards and /ef <profile>)
----------------------------------------------------------------------------
-
--- Sharp, Balanced and Performance also become the default profile. City is applied without
--- changing the default profile.
 function UI.PickProfile(id)
 	local db = ns.db
 	local P = ns.Profiles
@@ -51,7 +40,6 @@ function UI.PickProfile(id)
 		return
 	end
 	ns.State.Push(L.UNDO_PROFILE:format(P.Name(id)))
-	-- Choosing a profile by hand is as good as finishing the first setup.
 	db.setupDone = true
 	if not P.IsBase(id) then
 		ns.Auto.NoteManualPick()
@@ -69,10 +57,6 @@ function UI.PickProfile(id)
 	P.Apply(id)
 end
 
----------------------------------------------------------------------------
--- Panel
----------------------------------------------------------------------------
-
 function UI.Refresh()
 	if ns.Panel then
 		ns.Panel.Refresh()
@@ -83,18 +67,12 @@ function UI.Toggle()
 	ns.Panel.Toggle()
 end
 
--- tab: id of the page to open on (optional).
 function UI.Show(tab)
 	ns.Panel.Show(tab)
 end
 
----------------------------------------------------------------------------
--- Language
----------------------------------------------------------------------------
-
 local LANGUAGE_WORDS = { english = "en", spanish = "es" }
 
--- Code of a language from what the player typed ("es", "spanish"...), or nil.
 function UI.LanguageFromInput(text)
 	local word = ns.Plain(text)
 	if ns.IsLanguage(word) then
@@ -112,8 +90,6 @@ local function LanguageName(code)
 	return tostring(code)
 end
 
--- Panel selector and /ef lang. Chat texts change at once; the texts already placed on the
--- panel change when the interface is reloaded.
 function UI.SetLanguage(code)
 	local db = ns.db
 	if not db or not ns.IsLanguage(code) then
@@ -131,10 +107,6 @@ function UI.SetLanguage(code)
 	return code
 end
 
----------------------------------------------------------------------------
--- Confirmation dialogs
----------------------------------------------------------------------------
-
 local POPUP_RESTORE = "EVENFRAME_RESTORE"
 local POPUP_EXPERIMENTAL = "EVENFRAME_EXPERIMENTAL"
 local POPUP_DELETE = "EVENFRAME_DELETE"
@@ -143,7 +115,6 @@ local function PopupsAvailable()
 	return type(StaticPopupDialogs) == "table" and type(StaticPopup_Show) == "function"
 end
 
--- false only when showing it raised an error (then the action goes ahead unconfirmed).
 local function ShowPopup(name, textArg, data)
 	return (pcall(StaticPopup_Show, name, textArg, nil, data))
 end
@@ -221,10 +192,6 @@ function UI.ConfirmDelete(id)
 	end
 end
 
----------------------------------------------------------------------------
--- Minimap button (own: a round button on the rim of the minimap, no library)
----------------------------------------------------------------------------
-
 local minimapButton
 local atan2 = math.atan2 or function(y, x)
 	return math.atan(y, x)
@@ -276,14 +243,14 @@ local function CreateMinimapButton()
 	button:SetFrameLevel(8)
 	button:RegisterForClicks("AnyUp")
 	button:RegisterForDrag("LeftButton")
-	button:SetHighlightTexture(136477) -- the game's round highlight for minimap buttons
+	button:SetHighlightTexture(136477)
 	local border = button:CreateTexture(nil, "OVERLAY")
 	border:SetSize(50, 50)
-	border:SetTexture(136430) -- the game's ring for minimap buttons
+	border:SetTexture(136430)
 	border:SetPoint("TOPLEFT", button, "TOPLEFT", 0, 0)
 	local background = button:CreateTexture(nil, "BACKGROUND")
 	background:SetSize(24, 24)
-	background:SetTexture(136467) -- the game's dark disc for minimap buttons
+	background:SetTexture(136467)
 	background:SetPoint("CENTER", button, "CENTER", 0, 0)
 	local icon = button:CreateTexture(nil, "ARTWORK")
 	icon:SetSize(18, 18)
@@ -356,10 +323,6 @@ function UI.SetMinimapShown(shown)
 	UI.Refresh()
 end
 
----------------------------------------------------------------------------
--- Options > AddOns and the addon menu next to the minimap
----------------------------------------------------------------------------
-
 local optionsRegistered = false
 
 local function RegisterOptions()
@@ -393,16 +356,10 @@ local function RegisterOptions()
 	end
 end
 
--- Addon menu of the minimap bar (## AddonCompartmentFunc in the .toc).
 function Evenframe_OnAddonCompartmentClick()
 	ns.Guard(UI.Toggle)
 end
 
----------------------------------------------------------------------------
--- Help
----------------------------------------------------------------------------
-
--- The help is a list of locale keys; a few lines depend on what this client offers.
 local HELP = {
 	"HELP_PANEL", "HELP_PROFILES", "HELP_TIER", "HELP_RAID", "HELP_SETUP", "HELP_UNDO", "HELP_SAVE", "HELP_AUTO",
 	"HELP_MEASURE", "HELP_COMPARE", "HELP_STOP", "HELP_LAB", "HELP_LAB_STOP", "HELP_HISTORY", "HELP_MEMORY", "HELP_FPS",
@@ -421,7 +378,6 @@ function UI.Help()
 	end
 end
 
--- /ef look (no name): the look in use and the ones to choose from.
 function UI.LookStatus()
 	local P = ns.Profiles
 	local db = ns.db or {}
@@ -438,18 +394,12 @@ function UI.LookStatus()
 	ns.Detail(L.LOOK_USAGE)
 end
 
--- /ef tier (no name).
 function UI.TierStatus()
 	local P = ns.Profiles
 	ns.Print(L.TIER_STATUS:format(GOLD, P.TierName(), P.TierDescription()))
 	ns.Detail(L.TIER_USAGE)
 end
 
----------------------------------------------------------------------------
--- Diagnosis
----------------------------------------------------------------------------
-
--- Three lines of /ef diag: looks, day and night detection, and the effects chosen.
 local function ImageLines()
 	local P, db = ns.Profiles, ns.db or {}
 	local trialLook, left = P.TrialInfo()
@@ -512,7 +462,6 @@ local function ShowValue(name)
 	return name .. "=" .. (value ~= nil and tostring(value) or "?")
 end
 
--- Read only: what C_CVar.GetCVarInfo says (value, default and whether it is protected).
 local INFO_CVARS = { "linear", "RenderFormat", "giQuality", "bloomEnable", "shadowMode", "volumeFog",
 	"ResampleQuality", "HDROutput" }
 
@@ -562,7 +511,6 @@ local function FitLine(fit)
 		or ""
 	local kind = FIT_KIND_KEYS[fit.kind] and L[FIT_KIND_KEYS[fit.kind]] or "?"
 	if fit.kind == "inconsistent" or fit.kind == "refresh" then
-		-- No coefficients: they mean nothing here.
 		return L.DG_FIT_PLAIN:format(When(fit.t), tostring(fit.zone or "?"), kind, driftText)
 	end
 	local text = L.DG_FIT:format(When(fit.t), tostring(fit.zone or "?"), kind, fit.fixed, fit.slope,
@@ -582,7 +530,6 @@ local function FitLine(fit)
 	return text .. "."
 end
 
--- "shadowMode 2->0 after Performance (13:14)", the most recent first.
 local function ReassertLine(db)
 	local log = type(db.reasserted) == "table" and db.reasserted or {}
 	if #log == 0 then
@@ -744,11 +691,6 @@ function UI.Diag()
 	end
 end
 
----------------------------------------------------------------------------
--- Commands
----------------------------------------------------------------------------
-
--- English words; the locale files add their own through ns.Aliases.commands / .words.
 local COMMANDS = {
 	ui = "ui", panel = "ui", profile = "profile", help = "help", ["?"] = "help", measure = "measure",
 	compare = "compare", stop = "stop", lab = "lab", history = "history", memory = "memory", fps = "fps",
@@ -763,7 +705,6 @@ local function Command(word)
 	return COMMANDS[word] or ns.Alias("commands", word)
 end
 
--- "on", "off", "stop", "minimal", "full"... from what was typed, in either language.
 local function Word(text)
 	local word = ns.Plain(text):gsub("%s+", "")
 	return WORDS[word] or ns.Alias("words", word) or word
@@ -900,10 +841,6 @@ SLASH_EVENFRAME2 = "/evenframe"
 SlashCmdList["EVENFRAME"] = function(message)
 	ns.Guard(UI.Command, message)
 end
-
----------------------------------------------------------------------------
--- Start: minimap button, Options > AddOns, first setup and the other-addon notice
----------------------------------------------------------------------------
 
 ns.Listen("PLAYER_LOGIN", function()
 	UI.UpdateMinimap()

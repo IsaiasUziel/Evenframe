@@ -1,13 +1,3 @@
--- Evenframe: the Lab. Tries settings one at a time to see how much each one saves HERE (this
--- computer, this zone, this profile), without an FPS cap:
---   A (current value) -> B (cheaper value) -> A again; 2 s of warm-up + 6 s measured in each
---   phase, using the median frame time.
---   saving = mean(A1, A2) - B        noise = |A1 - A2|
--- At the end, and when it is cancelled for whatever reason, everything goes back to how it
--- was (a full State capture). It is cancelled in combat; moving pauses it, and 20 s of moving
--- cancels it. What the player picks is stored as "savings" (db.overrides): a layer on top of
--- any profile (see Profiles.lua).
-
 local _, ns = ...
 local L = ns.L
 local Cvar = ns.Cvar
@@ -22,19 +12,10 @@ local PHASES = { "A", "B", "A" }
 local PHASE_KEYS = { "LAB_PHASE_CURRENT", "LAB_PHASE_CHEAP", "LAB_PHASE_AGAIN" }
 Lab.WARMUP, Lab.MEASURE, Lab.MOVE_LIMIT = WARMUP, MEASURE, MOVE_LIMIT
 
--- Under review, and kept apart on purpose: current clients may ignore this CVar. To drop the
--- candidate, delete this table and its line in CANDIDATES; nothing else names it.
 local VOLUME_FOG_CANDIDATE = {
 	cvar = "volumeFog", labelKey = "LAB_VOLUME_FOG", visualKey = "LAB_VOLUME_FOG_VISUAL", b = 0, mild = true,
 }
 
--- b: the cheaper value, or function(current value) -> cheaper value.
--- mild: slight visual impact (it may be ticked automatically). Antialiasing, filtering and
--- ResampleQuality are never ticked automatically: they are shown, and the player decides.
--- shadowMode is the base quality of the shadows (0-3; at 0, "Low", there still are shadows),
--- not a switch.
--- bloomEnable is not confirmed on every client: it is only tried when the client has it.
--- The order is the order of the tests and of the writes of the savings layer.
 local CANDIDATES = {
 	{ cvar = "ResampleSharpness", labelKey = "LAB_SHARPEN_PASS", visualKey = "LAB_SHARPEN_PASS_VISUAL", b = -1,
 		resample = true, mild = true },
@@ -77,8 +58,6 @@ function Lab.Visual(name)
 	return def and L[def.visualKey] or ""
 end
 
--- Why a test was skipped. New results store the key of the text (and its argument), so the
--- reason reads in the language in use; an older result only has the text itself.
 function Lab.SkipReason(entry)
 	if type(entry) ~= "table" then
 		return "?"
@@ -105,18 +84,10 @@ function Lab.IsRunning()
 	return run ~= nil
 end
 
--- For captures made while it runs (undo): the values from before it started.
 function Lab.SavedValues()
 	return run and run.capture and run.capture.cvars or nil
 end
 
----------------------------------------------------------------------------
--- Calculations (pure functions, tested on their own)
----------------------------------------------------------------------------
-
--- A saving must be worth at least this much to be ticked automatically: one millisecond on
--- frames of REFERENCE_MS or slower, and the same share of the frame on faster ones (on an
--- 8 ms frame, 0.2 ms).
 local REFERENCE_MS = 40
 local WORTH_MS = 1.0
 
@@ -128,8 +99,6 @@ function Lab.Worth(base)
 	return WORTH_MS * math.min(1, base / REFERENCE_MS)
 end
 
--- Returns the saving (ms), the noise (ms) and whether it is ticked automatically (never with
--- a negative saving).
 function Lab.Evaluate(a1, b, a2, mild)
 	if not a1 or not b or not a2 then
 		return nil, nil, false
@@ -141,13 +110,11 @@ function Lab.Evaluate(a1, b, a2, mild)
 	return saving, noise, auto
 end
 
--- Reliable: the saving is over twice the noise (otherwise "unreliable": better to repeat).
 function Lab.Reliable(saving, noise)
 	saving, noise = tonumber(saving), tonumber(noise) or 0
 	return saving ~= nil and saving >= 2 * noise and saving > 0
 end
 
--- FPS gained with that saving at the current pace (ms per frame).
 function Lab.FpsGain(baseMs, saving)
 	baseMs, saving = tonumber(baseMs), tonumber(saving)
 	if not baseMs or not saving or baseMs <= 0 or baseMs - saving <= 0 then
@@ -156,7 +123,6 @@ function Lab.FpsGain(baseMs, saving)
 	return 1000 / (baseMs - saving) - 1000 / baseMs
 end
 
--- Why a candidate cannot be tested now (key of the text), or nil.
 local function Unavailable(def)
 	if Cvar.Forbidden(def.cvar) then
 		return "LAB_SKIP_PROTECTED"
@@ -170,10 +136,8 @@ local function Unavailable(def)
 	return nil
 end
 
--- List of the tests possible now, and of the ones skipped (with the reason).
 function Lab.Plan()
 	local list, skipped = {}, {}
-	-- Dynamic scale is turned off during the test, so the scale in force is RenderScale.
 	local scale = tonumber(Cvar.Read("RenderScale")) or 1
 	local fullScale = scale >= 0.999
 	for _, def in ipairs(CANDIDATES) do
@@ -213,10 +177,6 @@ function Lab.EstimateSeconds(count)
 	return count * #PHASES * (WARMUP + MEASURE)
 end
 
----------------------------------------------------------------------------
--- Running
----------------------------------------------------------------------------
-
 local function RestoreCapture(finished)
 	ns.WhenSafe("lab", function()
 		ns.Guard(function()
@@ -241,7 +201,6 @@ local function EnterPhase()
 	local outcome = Cvar.Write(item.def.cvar, value)
 	local failed = outcome ~= "written" and outcome ~= "kept" and outcome ~= "clamped"
 	if not failed and outcome == "clamped" then
-		-- The game kept another value: that one is tested, as long as it is still cheaper.
 		local actual = tonumber(Cvar.Read(item.def.cvar))
 		if PHASES[run.phase] == "B" and actual and actual < item.a then
 			item.b = actual
@@ -250,7 +209,6 @@ local function EnterPhase()
 		end
 	end
 	if failed then
-		-- The game does not accept the value: this test is skipped (and the current one put back).
 		Cvar.Write(item.def.cvar, item.a)
 		item.failed = { reasonKey = "LAB_SKIP_REFUSED", reasonArg = Cvar.Text(value) }
 		run.phase = #PHASES + 1
@@ -307,9 +265,6 @@ function Lab.ResultLine(row)
 		gain and ((" (~%+.1f fps)"):format(gain)) or "", row.noise, note)
 end
 
--- Did the whole run sit at the refresh rate of the screen? Then the screen was the limit and
--- the savings could not show: a cheaper setting does not make frames come any sooner.
--- Returns the refresh rate, or nil.
 function Lab.AtRefresh(baseMs)
 	baseMs = tonumber(baseMs)
 	if not baseMs or baseMs <= 0 or not (ns.Bench and ns.Bench.Ceiling) then
@@ -319,7 +274,6 @@ function Lab.AtRefresh(baseMs)
 	return kind == "refresh" and value or nil
 end
 
--- Repeating a row: only that one is updated (the "Use" tick is kept when the player set it).
 local function MergeRepeat(finished)
 	local db = ns.db
 	local item = finished.list[1]
@@ -429,7 +383,6 @@ local function PlayerSpeed()
 	return ok and tonumber(speed) or 0
 end
 
--- Next phase or next setting (or the end).
 local function Continue()
 	while run.index <= #run.list do
 		local item = run.list[run.index]
@@ -447,7 +400,6 @@ end
 
 local function Step(elapsed)
 	elapsed = tonumber(elapsed) or 0
-	-- Moving changes the scene: it pauses, and the phase is repeated once the player stands still.
 	if PlayerSpeed() > 0 then
 		if not run.paused then
 			run.paused = true
@@ -475,7 +427,6 @@ local function Step(elapsed)
 	end
 	if run.stage == "warmup" then
 		if run.t >= WARMUP then
-			-- Does the value of this phase still hold? (the game might have changed it back)
 			local item = run.list[run.index]
 			local want = PHASES[run.phase] == "B" and item.b or item.a
 			local now = Cvar.Read(item.def.cvar)
@@ -523,8 +474,6 @@ local function OnUpdate(_, elapsed)
 	end
 end
 
--- Repeating a row: the same A (the value it had) and B of that test, only that setting.
--- Returns the plan, or nil and the key of the reason.
 local function RepeatPlan(cvar)
 	local lab = ns.db and ns.db.lab
 	local row
@@ -551,7 +500,6 @@ local function RepeatPlan(cvar)
 	return { { def = def, a = a, b = b, medians = {} } }
 end
 
--- repeatCvar: repeat only that setting (the Repeat button of its row).
 function Lab.Start(repeatCvar)
 	local db = ns.db
 	if not db then
@@ -585,7 +533,6 @@ function Lab.Start(repeatCvar)
 		ns.Print(L.LAB_NOTHING)
 		return
 	end
-	-- Whatever was left to re-assert from before must not overwrite the test values.
 	ns.CancelReassert()
 	local capture = ns.State.Capture(L.LAB_TITLE)
 	local originals = {}
@@ -610,7 +557,6 @@ function Lab.Start(repeatCvar)
 		end
 		ns.Detail(L.LAB_SKIPPED_LIST:format(table.concat(parts, ", ")))
 	end
-	-- No cap and no dynamic scale while it lasts (the scale must stay put).
 	Cvar.Write("useMaxFPS", 0)
 	Cvar.Write("DynamicRenderScale", 0)
 	while run.index <= #run.list do
@@ -631,12 +577,10 @@ function Lab.Repeat(cvar)
 	return Lab.Start(cvar)
 end
 
--- Which setting is being repeated (nil when it is not a repeat).
 function Lab.Repeating()
 	return run and run.repeatCvar or nil
 end
 
--- Progress text for the panel (nil when it is not running).
 function Lab.Progress()
 	if not run then
 		return nil
@@ -657,10 +601,6 @@ function Lab.Progress()
 	return L.LAB_PROGRESS:format(run.index, #run.list, L[item.def.labelKey],
 		PHASE_KEYS[run.phase] and L[PHASE_KEYS[run.phase]] or "?", run.phase, #PHASES, detail)
 end
-
----------------------------------------------------------------------------
--- Results: choosing and applying
----------------------------------------------------------------------------
 
 function Lab.SetUse(cvar, use)
 	local lab = ns.db and ns.db.lab

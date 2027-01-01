@@ -1,18 +1,9 @@
--- Evenframe: core.
--- Chat output, protected calls, game events, the combat queue, the CVar layer (read, compare,
--- write and read back), the re-assert pass, the backup of the original settings and the
--- saved data.
---
--- Ground rule: never write a CVar that this client does not have, that the client locks, or
--- that already holds the requested value. Every write to a "graphics*" quality control makes
--- the game derive its hidden CVars again, and some writes cause a visible hitch.
-
 local addonName, ns = ...
 local L = ns.L
 
 ns.name = addonName
 ns.VERSION = "2.0.0"
-ns.SCHEMA = 1 -- layout of EvenframeDB
+ns.SCHEMA = 1
 
 local PREFIX = "|cff66ccffEvenframe|r: "
 
@@ -20,19 +11,15 @@ function ns.Print(message)
 	print(PREFIX .. tostring(message))
 end
 
--- An indented follow-up line under a ns.Print line.
 function ns.Detail(message)
 	print("   " .. tostring(message))
 end
 
--- "1 change", "3 changes".
 function ns.Changes(count)
 	count = tonumber(count) or 0
 	return (count == 1 and L.CHANGES_ONE or L.CHANGES_MANY):format(count)
 end
 
--- Lua errors are usually hidden from the player, so a failure is reported in chat and kept
--- for /ef diag. Returns true when fn ran without raising.
 ns.errorCount = 0
 function ns.Guard(fn, ...)
 	local ok, problem = pcall(fn, ...)
@@ -61,8 +48,6 @@ function ns.After(seconds, fn)
 	end
 end
 
--- Lower case without accents, so typed commands match either spelling. The byte sequences
--- are the UTF-8 forms of the accented vowels, lower and upper case.
 local UNACCENT = {
 	["\195\161"] = "a", ["\195\169"] = "e", ["\195\173"] = "i", ["\195\179"] = "o", ["\195\186"] = "u",
 	["\195\129"] = "a", ["\195\137"] = "e", ["\195\141"] = "i", ["\195\147"] = "o", ["\195\154"] = "u",
@@ -78,8 +63,6 @@ function ns.Plain(text)
 	return out
 end
 
--- Words accepted besides the English ones, by group ("profiles", "commands"...). The locale
--- files fill ns.Aliases; an alias works whatever language is chosen.
 function ns.Alias(group, word)
 	local words = ns.Aliases and ns.Aliases[group]
 	return words and words[word] or nil
@@ -89,19 +72,9 @@ function ns.IsMac()
 	return type(IsMacClient) == "function" and IsMacClient() and true or false
 end
 
----------------------------------------------------------------------------
--- Game events
---
--- One hidden frame receives every event the addon cares about and hands it to the
--- subscribers in the order they signed up. Asking the client for an event name it does not
--- know raises an error inside the game API, so the registration runs protected and the
--- caller learns whether it worked.
----------------------------------------------------------------------------
-
 local hub = CreateFrame("Frame")
-local subscribers = {} -- event name -> handlers, in subscription order
+local subscribers = {}
 
--- Returns false when this client has no such event (nothing is subscribed then).
 function ns.Listen(event, handler)
 	local list = subscribers[event]
 	if list == nil then
@@ -117,22 +90,14 @@ end
 
 hub:SetScript("OnEvent", function(_, event, ...)
 	local list = subscribers[event]
-	-- Counted up front: a handler that subscribes while the event is being delivered starts
-	-- with the next event.
 	local count = list and #list or 0
 	for index = 1, count do
 		ns.Guard(list[index], ...)
 	end
 end)
 
----------------------------------------------------------------------------
--- Combat queue: no setting is touched in combat; the work runs when combat ends.
--- One key per kind of task, and the latest request for a key replaces the earlier one.
----------------------------------------------------------------------------
-
 local queueOrder, queued = {}, {}
 
--- Runs fn now, or after combat. Returns "combat" when it was queued.
 function ns.WhenSafe(key, fn, notice)
 	if not ns.InCombat() then
 		return fn()
@@ -166,21 +131,16 @@ ns.Listen("PLAYER_REGEN_ENABLED", function()
 	end
 end)
 
----------------------------------------------------------------------------
--- CVar layer
----------------------------------------------------------------------------
-
 local Cvar = {}
 ns.Cvar = Cvar
 
--- Writes that did not go through, for /ef diag (this session only): name -> detail or true.
 ns.diag = {
-	missing = {},     -- this client has no such CVar
-	readonly = {},    -- the client locks it
-	refused = {},     -- on the addon's never-write list
-	unsupported = {}, -- the game says the value is not supported on this computer
-	failed = {},      -- the game ignored the write
-	clamped = {},     -- the game stored a different value
+	missing = {},
+	readonly = {},
+	refused = {},
+	unsupported = {},
+	failed = {},
+	clamped = {},
 }
 
 local function Record(bucket, name, detail)
@@ -190,8 +150,6 @@ local function Record(bucket, name, detail)
 	end
 end
 
--- Never written: image format, graphics API, window and resolution, the master quality
--- preset, debug switches and settings that caused trouble in earlier builds of the client.
 local NEVER_WRITE = {
 	renderformat = true, raidrenderformat = true, gxapi = true,
 	graphicsquality = true, raidgraphicsquality = true,
@@ -202,7 +160,6 @@ local NEVER_WRITE = {
 	msaaquality = true, msaaalphatest = true,
 }
 
--- The only Gx* CVars ever written, and only by /ef experimental (or when undoing it).
 local RENDERER_OPTIONS = {
 	gxcompatoptionalgpufeatures = true,
 	gxcompatworksubmitoptimizations = true,
@@ -210,8 +167,6 @@ local RENDERER_OPTIONS = {
 	gxcompatcommandlistmultithreading = true,
 }
 
--- true when the addon must not write this CVar. allowRenderer opens the four renderer
--- options above and nothing else.
 function Cvar.Forbidden(name, allowRenderer)
 	local key = name:lower()
 	if NEVER_WRITE[key] or key:find("^clientsettings_") then
@@ -223,7 +178,6 @@ function Cvar.Forbidden(name, allowRenderer)
 	return false
 end
 
--- pcall for a game function that may not exist in this client.
 local function Try(fn, ...)
 	if type(fn) ~= "function" then
 		return false
@@ -231,7 +185,6 @@ local function Try(fn, ...)
 	return pcall(fn, ...)
 end
 
--- Current value as the client reports it (text), or nil.
 function Cvar.Read(name)
 	local ok, value = Try(C_CVar and C_CVar.GetCVar, name)
 	if ok and value ~= nil then
@@ -244,11 +197,6 @@ function Cvar.Read(name)
 	return nil
 end
 
--- What the client says about a CVar: whether it exists and whether the player is barred
--- from changing it. GetCVarInfo answers both: no value means there is no such CVar, and the
--- "locked from user", "secure" and "read only" flags each mean it cannot be changed. On a
--- client without that function, a default value or a current value proves the CVar exists,
--- and nothing can tell whether it is locked, so it is treated as open.
 local function Inspect(name)
 	local info = C_CVar and C_CVar.GetCVarInfo
 	if type(info) == "function" then
@@ -277,16 +225,11 @@ function Cvar.Locked(name)
 	return exists and locked
 end
 
--- Exists and is open to changes.
 function Cvar.Writable(name)
 	local exists, locked = Inspect(name)
 	return exists and not locked
 end
 
--- The client stores numbers as text and does not always give back the digits it was given:
--- 0.9 can come back as "0.89999997615814", and 1 as "1" or "1.000000". Two values are the
--- same setting when they read as numbers less than TOLERANCE apart; anything that is not a
--- number on both sides is compared as text. A missing value only equals a missing value.
 local TOLERANCE = 0.0001
 Cvar.TOLERANCE = TOLERANCE
 
@@ -305,8 +248,6 @@ function Cvar.Equal(left, right)
 	return tostring(left) == tostring(right)
 end
 
--- Text form used for every write: whole numbers without decimals, fractions with at most
--- three decimals and no trailing zeros ("0.9", never "0.900").
 function Cvar.Text(value)
 	if type(value) ~= "number" then
 		return tostring(value)
@@ -320,7 +261,6 @@ function Cvar.Text(value)
 	return text
 end
 
--- A game function by name, from C_VideoOptions or the globals.
 function ns.GameFunction(name)
 	if C_VideoOptions and type(C_VideoOptions[name]) == "function" then
 		return C_VideoOptions[name]
@@ -332,10 +272,6 @@ function ns.GameFunction(name)
 	return nil
 end
 
--- The same checks the game's own Graphics menu runs before offering a value: quality
--- controls through IsGraphicsSettingValueSupported and texture filtering through
--- IsGraphicsCVarValueSupported. Both answer nothing (or zero) for a supported value. When
--- the check is missing or fails, the value is not objected to.
 local CHECKED_AS_CVAR = { texturefilteringmode = true }
 
 function Cvar.Allowed(name, value)
@@ -353,11 +289,8 @@ function Cvar.Allowed(name, value)
 	return code == nil or code == 0 or code == false
 end
 
--- Values the addon has just written and checks again a moment later (see "Re-assert").
--- lower-case name -> { name, value, action }
 local watched, watchOrder = {}, {}
 
--- When the addon writes a watched CVar again, the newer value is the one to keep.
 local function Rewatch(name, value)
 	local entry = watched[name:lower()]
 	if entry then
@@ -365,19 +298,6 @@ local function Rewatch(name, value)
 	end
 end
 
--- Writes one CVar, but only when that can change something: the CVar must exist, be open,
--- be off the never-write list, hold a different value and accept the new one. The current
--- value is read right before writing (never taken from a list computed earlier) and read
--- back right after, because the game may keep something other than what it was given.
--- Outcomes:
---   "kept"         it already held the value; nothing was written
---   "written"      written, and the read-back matches
---   "clamped"      written, but the game stored a different value
---   "missing"      this client has no such CVar
---   "readonly"     the client locks it
---   "refused"      on the never-write list
---   "unsupported"  the game reports the value as not supported here
---   "failed"       bad arguments, or the game ignored the write
 function Cvar.Write(name, value, allowRenderer)
 	if type(name) ~= "string" or value == nil then
 		return "failed"
@@ -428,9 +348,6 @@ local function IsQualityControl(name)
 end
 ns.IsQualityControl = IsQualityControl
 
--- changes: ordered list { { name, value }, ... }. The order matters (see Profiles.lua).
--- action: who asked ("Performance", "Undo"...), for the re-assert log.
--- Returns { changed, same, failed }.
 function ns.ApplyChanges(changes, allowRenderer, action)
 	local summary = { changed = 0, same = 0, failed = 0 }
 	local written, controlChanged = {}, false
@@ -445,17 +362,14 @@ function ns.ApplyChanges(changes, allowRenderer, action)
 		elseif outcome == "kept" then
 			summary.same = summary.same + 1
 		elseif outcome ~= "missing" then
-			-- A CVar this client does not have is not a failure.
 			summary.failed = summary.failed + 1
 		end
 		if outcome == "written" or outcome == "kept" then
 			written[#written + 1] = { name, Cvar.Text(change[2]) }
 		elseif outcome == "clamped" then
-			-- The game kept another value: that one is watched, not the requested one.
 			written[#written + 1] = { name, tostring(Cvar.Read(name)) }
 		end
 	end
-	-- Time of the last real change: a later measurement describes the current settings.
 	if summary.changed > 0 and ns.db then
 		ns.db.lastChange = time and time() or nil
 	end
@@ -463,21 +377,11 @@ function ns.ApplyChanges(changes, allowRenderer, action)
 	return summary
 end
 
----------------------------------------------------------------------------
--- Re-assert. Writing a quality control (graphics*) makes the game derive its hidden CVars
--- again: sometimes at once (the write order already deals with that) and sometimes one or
--- more frames later, overwriting what the addon wrote on top (shadows, Lab overrides...).
--- After every write, everything written is read again 0.3 s and 1.5 s after the last one,
--- and whatever moved is written back, respecting the combat queue and the never-write
--- list. Each correction is logged.
----------------------------------------------------------------------------
-
 local REASSERT_DELAYS = { 0.3, 1.5 }
 local REASSERT_LOG_MAX = 20
 local reassertRound = 0
 ns.reassertCount = 0
 
--- Logs one correction (the Lab uses it too).
 function ns.LogDrift(name, wanted, found, action)
 	ns.reassertCount = ns.reassertCount + 1
 	local db = ns.db
@@ -502,10 +406,8 @@ local function ForgetWatched()
 end
 
 local function Reassert(final)
-	-- With dynamic render scale on, the game moves the scale on purpose.
 	local dynamic = Cvar.Equal(Cvar.Read("DynamicRenderScale"), "1")
 	local fixed = 0
-	-- Quality controls first (a corrected control derives again), then everything else.
 	for pass = 1, 2 do
 		for _, key in ipairs(watchOrder) do
 			local entry = watched[key]
@@ -538,7 +440,7 @@ local function ScheduleReassert()
 		local final = index == #REASSERT_DELAYS
 		ns.After(delay, function()
 			if round ~= reassertRound then
-				return -- something was written later: the check restarts from that write
+				return
 			end
 			ns.WhenSafe("reassert", function()
 				if round == reassertRound then
@@ -549,8 +451,6 @@ local function ScheduleReassert()
 	end
 end
 
--- written: { { name, value }, ... } just written. reset: a quality control changed, so what
--- was being watched before no longer holds (the game derives again on purpose).
 function ns.Expect(written, action, reset)
 	if reset then
 		ForgetWatched()
@@ -571,28 +471,17 @@ function ns.Expect(written, action, reset)
 	ScheduleReassert()
 end
 
--- Stops watching (when the Lab starts: it changes values on purpose).
 function ns.CancelReassert()
 	reassertRound = reassertRound + 1
 	ForgetWatched()
 	ns.CancelPending("reassert")
 end
 
--- For the tests and /ef diag.
 function ns.ExpectedCount()
 	return #watchOrder
 end
 ns.Reassert = Reassert
 
----------------------------------------------------------------------------
--- Backup: the first time, the current value of EVERY CVar the addon might touch is saved.
--- Names added by a later version are saved the first time they are seen (before the addon
--- has ever written them), except the ones listed in Profiles.NO_APPEND_BACKUP: those only
--- enter a NEW backup, and nothing is appended to one that already exists (on restore they
--- go back to their default instead).
----------------------------------------------------------------------------
-
--- Returns true when the backup was created by this call.
 function ns.TakeBackup(names)
 	local db = ns.db
 	if not db then
@@ -616,10 +505,6 @@ function ns.TakeBackup(names)
 	return fresh
 end
 
----------------------------------------------------------------------------
--- Other addons that write graphics settings
----------------------------------------------------------------------------
-
 function ns.IsAddOnLoaded(name)
 	local ok, loaded = Try(C_AddOns and C_AddOns.IsAddOnLoaded, name)
 	if ok then
@@ -632,8 +517,6 @@ function ns.IsAddOnLoaded(name)
 	return false
 end
 
--- Addons known to apply their own graphics presets. Two addons writing the same settings
--- undo each other's work, so the player is told once per session.
 local GRAPHICS_ADDONS = { "Mac-ever" }
 
 function ns.OtherGraphicsAddon()
@@ -655,14 +538,9 @@ function ns.WarnOtherAddon()
 	ns.Print(L.OTHER_ADDON_NOTICE:format(other))
 end
 
----------------------------------------------------------------------------
--- Saved data
----------------------------------------------------------------------------
-
 local SNAPSHOT_MAX, UNDO_MAX = 10, 10
 ns.SNAPSHOT_MAX, ns.UNDO_MAX = SNAPSHOT_MAX, UNDO_MAX
 
--- A usable capture (undo step or saved setup): CVar values plus the addon's own state.
 local function ValidCapture(entry)
 	return type(entry) == "table" and type(entry.cvars) == "table" and type(entry.state) == "table"
 end
@@ -677,7 +555,6 @@ local function OneOf(value, ...)
 	return false
 end
 
--- A name -> text map with only well-formed entries, or nil when nothing is left.
 local function TextMap(map)
 	local clean = {}
 	for name, value in pairs(type(map) == "table" and map or {}) do
@@ -688,9 +565,6 @@ local function TextMap(map)
 	return next(clean) ~= nil and clean or nil
 end
 
--- Repairs whatever is malformed, in place. Anything missing or invalid counts as "not set",
--- which always means "the addon does not manage that".
--- RULE: db.backup (the player's original settings) is never cleared or rewritten here.
 local function Sanitize(db)
 	if type(db.sharpness) ~= "number" or db.sharpness < 0 or db.sharpness > 2 then
 		db.sharpness = 0.4
@@ -748,8 +622,6 @@ local function Sanitize(db)
 		db.lastCompare = nil
 	end
 
-	-- Lab overrides (a layer on top of the profiles), the last Lab result and the diagnosis
-	-- of the last comparison.
 	local isCandidate = ns.Lab and ns.Lab.IsCandidate or function()
 		return false
 	end
@@ -773,7 +645,6 @@ local function Sanitize(db)
 		db.fit = nil
 	end
 
-	-- Re-assert log (only shown by /ef diag).
 	if db.reasserted ~= nil then
 		local log = {}
 		for _, entry in ipairs(type(db.reasserted) == "table" and db.reasserted or {}) do
@@ -786,20 +657,14 @@ local function Sanitize(db)
 		end
 		db.reasserted = log
 	end
-	-- Last addon-memory reading (/ef memory).
 	if db.memory ~= nil and (type(db.memory) ~= "table" or type(db.memory.top) ~= "table") then
 		db.memory = nil
 	end
 
-	-- Fog preference. db.fogAdopted (not touched here) records that the one-time check for a
-	-- hand-made "compute effects 0" already ran (see Profiles.AdoptFog).
 	if db.fog ~= nil and not OneOf(db.fog, "full", "minimal") then
 		db.fog = nil
 	end
 
-	-- Looks, automatic night and effects (see Image.lua). All optional. The day values of
-	-- the Custom look are filled in at login from the brightness, contrast and gamma the
-	-- player already had (Profiles.AdoptLook).
 	local P = ns.Profiles
 	local isLook = P and P.IsLook or function()
 		return false
@@ -832,10 +697,10 @@ local function Sanitize(db)
 		end
 	end
 	if not OneOf(db.antialias, 0, 1) then
-		db.antialias = nil -- 2 (high FXAA) is the default and is stored as "not set"
+		db.antialias = nil
 	end
 	if not OneOf(db.resample, 1, 2) then
-		db.resample = nil -- 3 (FSR) is the default and is stored as "not set"
+		db.resample = nil
 	end
 	if not OneOf(db.weather, 0, 1, 2, 3) then
 		db.weather = nil
@@ -855,7 +720,6 @@ local function Sanitize(db)
 		db.weatherBase = nil
 	end
 
-	-- Language, tier and first setup.
 	if not ns.IsLanguage(db.lang) then
 		db.lang = ns.DEFAULT_LANGUAGE
 	end
@@ -891,7 +755,6 @@ local function InitDB()
 	if type(db.dynamic) ~= "boolean" then
 		db.dynamic = false
 	end
-	-- Screen refresh rate, for the FPS caps. The first setup asks for it.
 	local P = ns.Profiles
 	local hzMin, hzMax, hzDefault = P and P.HZ_MIN or 48, P and P.HZ_MAX or 360, P and P.HZ_DEFAULT or 60
 	if type(db.hz) ~= "number" or db.hz < hzMin or db.hz > hzMax then
@@ -902,8 +765,6 @@ local function InitDB()
 			db[key] = {}
 		end
 	end
-	-- A malformed backup (not a table) cannot restore anything: it is set aside, not
-	-- deleted, and a new one is taken. A valid backup is never touched.
 	if db.backup ~= nil and type(db.backup) ~= "table" then
 		db.backupInvalid = db.backup
 		db.backup = nil
@@ -943,26 +804,18 @@ ns.Listen("ADDON_LOADED", function(loadedName)
 	end
 end)
 
--- PLAYER_LOGIN: every CVar is loaded by now. Core subscribes before the other files, so the
--- backup exists before the automatic modes or the interface do anything.
 ns.Listen("PLAYER_LOGIN", function()
 	if not ns.db then
 		InitDB()
 	end
 	local names = ns.Profiles and ns.Profiles.ManagedNames(true) or {}
 	ns.firstRun = ns.TakeBackup(names)
-	-- Before anything applies a profile (the city mode waits 3 s after entering the world),
-	-- check once whether compute effects were already at 0, to keep that as "minimal fog".
 	if ns.Profiles and ns.Profiles.AdoptFog then
 		ns.Profiles.AdoptFog(4)
 	end
-	-- The brightness, contrast and gamma already in use become the Custom look for the day
-	-- (once, reading the CVars before anything writes them). The image does not change.
 	if ns.Profiles and ns.Profiles.AdoptLook then
 		ns.Profiles.AdoptLook()
 	end
-	-- Renderer options this session started with: if they change, the game has to be
-	-- restarted for them to take effect (the panel says so).
 	ns.sessionStart = {}
 	for _, name in ipairs(ns.Profiles and ns.Profiles.EXPERIMENTAL or {}) do
 		local value = Cvar.Read(name)
