@@ -1,5 +1,32 @@
 # Changelog
 
+## 2.1.0
+
+### Added
+
+- Automatic low sun (Image tab and `/ef lowsun`), off by default. With the sun low, sunlit
+  fog can turn the screen white. Inside two windows of game time, dawn 05:00-08:00 and dusk
+  17:00-20:00, Evenframe uses an image of its own: the Low sun look, a lower bloom and,
+  optionally, sun shadows. Outside them the normal image comes back exactly as it was.
+- It works outdoors only. The City profile gets the image but not the shadows. In combat
+  the change waits until the fight ends.
+- The period you are in is the one the looks and sliders edit, as with automatic night.
+  Where a window overlaps the night, low sun wins.
+- The windows can be moved on the new Low sun page of the Image tab, or with
+  `/ef lowsun dawn HH:MM HH:MM` and `/ef lowsun dusk HH:MM HH:MM`.
+- Sun shadows while the sun is low: Off, Basic or Full (`/ef lowsun shadows ...`). They
+  touch `shadowMode` only, they cost frame rate, and while low sun is in force they win
+  over a Lab saving on that setting.
+- Try now (`/ef lowsun try`) shows the whole mode at once, whatever the hour, with the
+  keep-or-go-back countdown. Keeping it switches automatic low sun on.
+- `/ef diag` prints the game time, the windows, the active period and the reason for it.
+
+### Changed
+
+- The Image tab has a third page, Low sun.
+- Saved setups, undo steps and the restore of the original settings never store the
+  low-sun image as the normal one.
+
 ## 2.0.0
 
 First release under the name Evenframe.
