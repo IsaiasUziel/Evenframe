@@ -193,6 +193,7 @@ scenario("lowsun: into a window and out of it, the exact previous values come ba
 	eq("before: image, bloom and shadowMode", involved(w), "47/58/1.1/1/0")
 	w.resetWrites()
 
+	db.lowSunShadows = "basic"
 	H.run(w, "lowsun")
 	eq("on", db.lowSunAuto, true)
 	eq("on outside a window: nothing written", w.totalWrites(), 0)
@@ -267,6 +268,7 @@ scenario("lowsun: a bloom the player chose comes back exactly", function()
 	w.advance(3)
 	eq("the player's bloom", db.bloom .. "/" .. w.get(BLOOM), "0.7/0.7")
 	H.run(w, "lowsun on")
+	w.ns.db.lowSunShadows = "basic"
 	at(w, 17, 0)
 	eq("inside: the low-sun bloom", involved(w), "48/45/0.95/0.5/1")
 	for _, id in ipairs({ "performance", "balanced" }) do
@@ -286,6 +288,71 @@ scenario("lowsun: a bloom the player chose comes back exactly", function()
 	w.finalChecks()
 end)
 
+scenario("lowsun: it never raises the bloom above the normal one", function()
+	local w = player()
+	local ns = w.ns
+	local P = ns.Profiles
+	w.login()
+	local db = ns.db
+	P.SetLive("bloom", 0)
+	w.advance(3)
+	H.run(w, "lowsun on")
+	w.resetWrites()
+	at(w, 17, 0)
+	eq("normal bloom at 0: it stays at 0", involved(w), "48/45/0.95/0/0")
+	eq("normal bloom at 0: not written", w.count(BLOOM), 0)
+	eq("the slider tells the truth", P.LiveValue("bloom"), 0)
+	P.SetLive("bloom", 0.8)
+	w.advance(3)
+	eq("the slider inside a window cannot pass the normal one", w.get(BLOOM) .. "/" .. tostring(db.lowSunBloom) .. "/"
+		.. P.LiveValue("bloom") .. "/" .. db.bloom, "0/0/0/0")
+	for _, id in ipairs({ "performance", "city", "balanced" }) do
+		H.run(w, id)
+		eq(id .. ": still at 0", w.get(BLOOM), "0")
+	end
+	at(w, 20, 0)
+	eq("out of the window: 0", w.get(BLOOM), "0")
+
+	db.lowSunBloom = nil
+	P.SetLive("bloom", 0.3)
+	w.advance(3)
+	at(w, 5, 0)
+	eq("normal bloom under the low-sun default: the normal one", w.get(BLOOM), "0.3")
+	P.SetLive("bloom", 0.1)
+	w.advance(3)
+	eq("lower is allowed", w.get(BLOOM) .. "/" .. db.lowSunBloom, "0.1/0.1")
+	at(w, 8, 0)
+	eq("and the normal one comes back", w.get(BLOOM) .. "/" .. db.bloom, "0.3/0.3")
+
+	db.lowSunBloom = 0.4
+	P.SetLive("bloom", 0)
+	w.advance(3)
+	at(w, 17, 0)
+	eq("a low-sun bloom chosen earlier is capped too", w.get(BLOOM) .. "/" .. db.lowSunBloom, "0/0.4")
+	at(w, 20, 0)
+	P.SetLive("bloom", 1)
+	w.advance(3)
+	at(w, 5, 0)
+	eq("and counts again when the normal one goes up", w.get(BLOOM), "0.4")
+	at(w, 8, 0)
+	H.run(w, "lowsun off")
+	P.SetLive("bloom", 0)
+	w.advance(3)
+	H.run(w, "lowsun try")
+	w.advance(2)
+	eq("Try now is capped as well", w.get(BLOOM), "0")
+	H.run(w, "lowsun back")
+	w.finalChecks()
+
+	local low = player({ cvars = { bloomUserMult = "0.2" } })
+	low.login()
+	eq("a bloom lowered outside the addon", low.get(BLOOM) .. "/" .. tostring(low.ns.db.bloom), "0.2/nil")
+	H.run(low, "lowsun on")
+	at(low, 17, 0)
+	eq("is respected as well", low.get(BLOOM), "0.2")
+	low.finalChecks()
+end)
+
 scenario("lowsun: it wins over the night inside its windows", function()
 	local w = player()
 	local ns = w.ns
@@ -294,6 +361,7 @@ scenario("lowsun: it wins over the night inside its windows", function()
 	local db = ns.db
 	H.run(w, "night")
 	H.run(w, "lowsun on")
+	w.ns.db.lowSunShadows = "basic"
 	eq("noon", P.Period() .. " " .. look(w), "day " .. OWN_LOOK)
 
 	clock(w, 19, 30)
@@ -341,6 +409,7 @@ scenario("lowsun: combat, instances, the City profile and pause", function()
 	w.login()
 	local db = ns.db
 	H.run(w, "lowsun on")
+	w.ns.db.lowSunShadows = "basic"
 	local undo = undoCount(w)
 
 	w.enterCombat()
@@ -422,6 +491,7 @@ scenario("lowsun: it waits for a look trial, a measurement, the Lab and the firs
 	local P = ns.Profiles
 	w.login()
 	H.run(w, "lowsun on")
+	w.ns.db.lowSunShadows = "basic"
 
 	P.TryLook("vivid")
 	w.advance(4)
@@ -490,20 +560,22 @@ scenario("lowsun: sun shadows, the tiers and a Lab saving on shadowMode", functi
 	w.login()
 	local db = ns.db
 	H.run(w, "lowsun on")
-	eq("default", P.SunShadows() .. "/" .. tostring(db.lowSunShadows), "basic/nil")
+	eq("default", P.SunShadows() .. "/" .. tostring(db.lowSunShadows), "off/nil")
 	at(w, 17, 30)
-	eq("light tier, basic", w.get(SHADOW), "1")
+	eq("light tier, off until the player asks", w.get(SHADOW) .. "/" .. w.count(SHADOW), "0/0")
+	H.run(w, "lowsun shadows basic")
+	eq("light tier, basic", w.get(SHADOW) .. "/" .. tostring(db.lowSunShadows), "1/basic")
 	local undo = undoCount(w)
 	H.run(w, "lowsun shadows full")
 	eq("full", w.get(SHADOW) .. "/" .. db.lowSunShadows, "2/full")
 	eq("full: one undo step", undoCount(w), undo + 1)
 	H.run(w, "lowsun shadows off")
-	eq("off: shadowMode as the tier has it", w.get(SHADOW) .. "/" .. db.lowSunShadows, "0/off")
+	eq("off: shadowMode as the tier has it, stored as the default", w.get(SHADOW) .. "/" .. tostring(db.lowSunShadows), "0/nil")
 	check("off: the image stays", look(w) == lookOf(P, "lowsun") and w.get(BLOOM) == "0.5")
 	H.run(w, "undo")
 	eq("undo: full again", w.get(SHADOW) .. "/" .. db.lowSunShadows, "2/full")
 	H.run(w, "lowsun shadows basic")
-	eq("basic is stored as the default", w.get(SHADOW) .. "/" .. tostring(db.lowSunShadows), "1/nil")
+	eq("basic again", w.get(SHADOW) .. "/" .. tostring(db.lowSunShadows), "1/basic")
 	H.run(w, "lowsun shadows ultra")
 	check("an unknown value: usage", w.logHas("Use /ef lowsun (toggles)"))
 	eq("shadow quality is never written by it", w.count("graphicsShadowQuality"), 0)
@@ -577,6 +649,7 @@ scenario("lowsun: sun shadows, the tiers and a Lab saving on shadowMode", functi
 	local w2 = player({ missing = { SHADOW } })
 	w2.login()
 	H.run(w2, "lowsun on")
+	w2.ns.db.lowSunShadows = "basic"
 	at(w2, 17, 30)
 	eq("a client without shadowMode: the image and the bloom", look(w2) .. " " .. w2.get(BLOOM), lookOf(w2.ns.Profiles, "lowsun") .. " 0.5")
 	eq("a client without shadowMode: status", (w2.ns.Profiles.SunShadowStatus("balanced")), "missing")
@@ -598,7 +671,7 @@ scenario("lowsun: Try now, then go back, keep, or no answer", function()
 	check("before: Try now usable, no keep bar", ui.sunTry:IsEnabled() and not ui.sunKeep:IsShown() and not ui.sunRevert:IsShown())
 
 	w.click(ui.sunTry)
-	eq("try at noon with the mode off: the whole mode at once", involved(w), "48/45/0.95/0.5/1")
+	eq("try at noon with the mode off: the whole mode at once", involved(w), "48/45/0.95/0.5/0")
 	eq("try: period and kind", P.Period() .. "/" .. tostring(P.TrialKind()) .. "/" .. tostring(db.lowSunAuto), "lowsun/lowsun/nil")
 	check("try: the button waits for the answer", not ui.sunTry:IsEnabled())
 	check("try: keep bar on the Low sun page", ui.sunKeep:IsShown() and ui.sunRevert:IsShown()
@@ -644,7 +717,7 @@ scenario("lowsun: Try now, then go back, keep, or no answer", function()
 	eq("keep: what was adjusted stays for low sun", db.lookLowSun .. "/" .. db.customLowSun.Contrast, "custom/40")
 	check("keep: the check every minute runs", ns.Auto.NightStatus().watching)
 	at(w, 17, 30)
-	eq("the next window uses what was kept", involved(w), "48/40/0.95/0.5/1")
+	eq("the next window uses what was kept", involved(w), "48/40/0.95/0.5/0")
 	H.run(w, "lowsun try")
 	check("try inside a window: already in force", w.logHas("Low sun is already in force") and not P.TrialActive())
 	at(w, 12, 0)
@@ -666,7 +739,7 @@ scenario("lowsun: Try now, then go back, keep, or no answer", function()
 	w.advance(2)
 	H.run(w, "lowsun try")
 	eq("try with a look on trial: the look is dropped, low sun on trial", tostring(P.TrialKind()) .. "/" .. db.lookDay .. " "
-		.. involved(w), "lowsun/custom 48/45/0.95/0.5/1")
+		.. involved(w), "lowsun/custom 48/45/0.95/0.5/0")
 	w.click(ui.undo)
 	w.advance(2)
 	eq("Undo during the trial goes back", tostring(P.TrialActive()) .. " " .. involved(w), "false 47/58/1.1/1/0")
@@ -694,6 +767,7 @@ scenario("lowsun: logging out or crashing inside a window never makes its values
 	local ns = w.ns
 	w.login()
 	H.run(w, "lowsun on")
+	w.ns.db.lowSunShadows = "basic"
 	local cleanExit = World.deepcopy(ns.db)
 	at(w, 18, 0)
 	eq("inside the window", involved(w), "48/45/0.95/0.5/1")
@@ -754,6 +828,7 @@ scenario("lowsun: logging out or crashing inside a window never makes its values
 		original[name] = backup[name]
 	end
 	H.run(fresh, "lowsun on")
+	fresh.ns.db.lowSunShadows = "basic"
 	at(fresh, 18, 0)
 	eq("new install inside the window", involved(fresh), "48/45/0.95/0.5/1")
 	H.run(fresh, "restore")
@@ -773,6 +848,7 @@ scenario("lowsun: saved setups and undo steps never hold the low-sun image", fun
 	w.login()
 	local db = ns.db
 	H.run(w, "lowsun on")
+	w.ns.db.lowSunShadows = "basic"
 	at(w, 18, 0)
 	H.run(w, "save at dusk")
 	local saved = db.snapshots[1]
@@ -856,7 +932,7 @@ for _, language in ipairs({ "en", "es" }) do
 		H.run(w, ("lowsun %s %s"):format(word("shadows"), word("full")))
 		eq("translated words for the shadows", db.lowSunShadows, "full")
 		H.run(w, "lowsun shadows basic")
-		eq("English words for the shadows", tostring(db.lowSunShadows), "nil")
+		eq("English words for the shadows", tostring(db.lowSunShadows), "basic")
 		H.run(w, ("%s %s 18:00 21:00"):format(command, word("dusk")))
 		eq("translated word for a window", db.lowSunWindows.dusk.from .. "-" .. db.lowSunWindows.dusk.to, "1080-1260")
 		check("window set, in this language", w.logHas(T.LOWSUN_WINDOW_SET:format(T.LOWSUN_DUSK, "18:00", "21:00")))

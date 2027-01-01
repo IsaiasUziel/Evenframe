@@ -145,7 +145,7 @@ end
 local LOWSUN_BLOOM = 0.5
 local SUN_SHADOW_MODE = { off = false, basic = 1, full = 2 }
 local SUN_SHADOW_KEYS = { off = "SUN_SHADOWS_OFF", basic = "SUN_SHADOWS_BASIC", full = "SUN_SHADOWS_FULL" }
-local SUN_SHADOWS_DEFAULT = "basic"
+local SUN_SHADOWS_DEFAULT = "off"
 P.LOWSUN_BLOOM, P.SUN_SHADOWS_DEFAULT = LOWSUN_BLOOM, SUN_SHADOWS_DEFAULT
 P.SUN_SHADOW_ORDER = { "off", "basic", "full" }
 P.SUN_SHADOW_MODE = SUN_SHADOW_MODE
@@ -159,12 +159,32 @@ function P.LowSunInForce()
 	return ns.db ~= nil and ns.db.appliedPeriod == "lowsun"
 end
 
-function P.LowSunBloom()
+local function ChosenSunBloom()
 	local value = ns.db and tonumber(ns.db.lowSunBloom)
 	if not value or value < 0 or value > 1 then
-		return LOWSUN_BLOOM
+		return nil
 	end
 	return math.floor(value * 10 + 0.5) / 10
+end
+
+local function NormalBloom()
+	local bloom = P.Bloom()
+	if bloom ~= nil then
+		return bloom
+	end
+	return Lookup(ns.db and ns.db.previous, "bloomUserMult")
+end
+
+local function CappedByNormalBloom(value)
+	local normal = tonumber(NormalBloom())
+	if normal == nil and not P.LowSunInForce() then
+		normal = tonumber(Cvar.Read("bloomUserMult"))
+	end
+	return normal and math.min(value, normal) or value
+end
+
+function P.LowSunBloom()
+	return CappedByNormalBloom(ChosenSunBloom() or LOWSUN_BLOOM)
 end
 
 function P.IsSunShadows(value)
@@ -227,14 +247,6 @@ function P.SunShadowMode(id)
 	end
 	local status, wanted = P.SunShadowStatus(id)
 	return status == "rules" and wanted or nil
-end
-
-local function NormalBloom()
-	local bloom = P.Bloom()
-	if bloom ~= nil then
-		return bloom
-	end
-	return Lookup(ns.db and ns.db.previous, "bloomUserMult")
 end
 
 function P.BloomInForce()
@@ -1081,7 +1093,7 @@ function P.SetLive(key, value)
 	end
 	value = math.max(def.min, math.min(def.max, value))
 	value = math.floor(value * 10 + 0.5) / 10
-	local slot = key
+	local slot, capped = key, false
 	if key == "bloom" then
 		if trial and trial.kind == "lowsun" then
 			trial.left = TRIAL_SECONDS
@@ -1089,10 +1101,16 @@ function P.SetLive(key, value)
 		FollowLowSun()
 		if P.Period() == "lowsun" then
 			slot = "lowSunBloom"
+			local asked = value
+			value = CappedByNormalBloom(asked)
+			capped = value < asked
 		end
 	end
 	Remember({ def.cvar })
 	ns.db[slot] = value
+	if capped then
+		Refresh()
+	end
 	local pending = "pref:" .. key
 	local notice = not ns.IsPending(pending) and L.COMBAT_PICTURE or nil
 	return ns.WhenSafe(pending, function()
@@ -1307,12 +1325,11 @@ end
 
 local function LowSunState()
 	local db = ns.db or {}
-	local bloom = tonumber(db.lowSunBloom)
 	local state = {
 		auto = db.lowSunAuto == true or nil,
 		look = P.IsLook(db.lookLowSun) and db.lookLowSun ~= LOWSUN_LOOK_DEFAULT and db.lookLowSun or nil,
 		custom = CleanLook(db.customLowSun),
-		bloom = bloom and bloom >= 0 and bloom <= 1 and P.LowSunBloom() or nil,
+		bloom = ChosenSunBloom(),
 		shadows = P.SunShadows() ~= SUN_SHADOWS_DEFAULT and P.SunShadows() or nil,
 		windows = ns.Auto and ns.Auto.CleanWindows and ns.Auto.CleanWindows(db.lowSunWindows) or nil,
 	}
