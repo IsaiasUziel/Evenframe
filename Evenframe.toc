@@ -1,0 +1,33 @@
+## Interface: 16001
+## Title: Evenframe
+## Notes: Sharp, smooth graphics that fit your computer: profiles, quality tiers, image looks and FPS measurement. Type /ef
+## Notes-esES: Gráficos nítidos y fluidos a la medida de tu equipo: perfiles, niveles de calidad, estilos de imagen y medición de FPS. Escribe /ef
+## Notes-esMX: Gráficos nítidos y fluidos a la medida de tu equipo: perfiles, niveles de calidad, estilos de imagen y medición de FPS. Escribe /ef
+## Version: 2.0.0
+## Category: Graphics
+## Category-esES: Gráficos
+## Category-esMX: Gráficos
+## IconTexture: Interface\AddOns\Evenframe\media\icon
+## SavedVariables: EvenframeDB
+## AddonCompartmentFunc: Evenframe_OnAddonCompartmentClick
+
+Locales\enUS.lua
+Locales\esES.lua
+Locale.lua
+Core.lua
+Profiles.lua
+Image.lua
+State.lua
+Auto.lua
+Bench.lua
+Lab.lua
+Widgets.lua
+Panel.lua
+Panel\Profiles.lua
+Panel\Image.lua
+Panel\Saved.lua
+Panel\Measure.lua
+Panel\Lab.lua
+Panel\Options.lua
+Setup.lua
+UI.lua
