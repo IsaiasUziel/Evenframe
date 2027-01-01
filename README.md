@@ -95,23 +95,26 @@ real computers. If one of them does not suit yours, go back with `/ef undo`.
 
 The Image tab has three pages.
 
-**Light**: brightness, contrast and gamma, with ready-made looks (Neutral, Vivid, Night,
-Low sun) and your own Custom values. A look is applied on trial: keep it within 15 seconds
-or it goes back by itself. *Automatic night* switches to a second look when night falls in
-the game and back in the morning, and each period remembers its own values.
+If bright fog turns the screen white, lower **Bloom** on the Light page first: it works at
+any hour and costs nothing to try.
 
-**Effects**: fog (full or minimal), bloom, sharpening, antialiasing, resampling, rain and
-snow, camera distance and the grey filter on death. Evenframe leaves each of these alone
-until you change it.
+**Light**: brightness, contrast, gamma, bloom and fog (full or minimal), with ready-made
+looks (Neutral, Vivid, Night, Low sun) and your own Custom values. A look is applied on
+trial: keep it within 15 seconds or it goes back by itself. *Automatic night* switches to a
+second look when night falls in the game and back in the morning, and each period remembers
+its own values.
 
-**Low sun**: *Automatic low sun*, off by default. At dawn and dusk, with the sun low,
-sunlit fog can turn the screen white. Inside two windows of game time (05:00-08:00 and
-17:00-20:00 until you move them) Evenframe uses an image of its own: the Low sun look, less
-bloom and, if you want, sun shadows. Outside the windows your normal image comes back
-exactly as it was. It works outdoors only, and what you adjust inside a window stays for low
-sun. The sun shadows cost frame rate; `/ef measure` with and without them tells you how
-much. *Try now* shows the whole mode at once, whatever the hour, with the same
-keep-or-go-back countdown.
+**Effects**: sharpening, antialiasing, resampling, rain and snow, camera distance and the
+grey filter on death. Evenframe leaves each of these alone until you change it.
+
+**Low sun**: *Automatic low sun*, off by default. At dawn and dusk, with the sun low, sunlit
+fog can turn the screen white. Inside two windows of game time (05:00-08:00 and 17:00-20:00
+until you move them) Evenframe uses an image of its own: the Low sun look, less bloom (never
+more than your normal one) and, if you want, sun shadows, which start off. Outside the
+windows your normal image comes back exactly as it was. It works outdoors only, and what you
+adjust inside a window stays for low sun. The sun shadows cost frame rate; `/ef measure`
+with and without them tells you how much. *Try now* shows the whole mode at once, whatever
+the hour, with the same keep-or-go-back countdown.
 
 ## Measure
 

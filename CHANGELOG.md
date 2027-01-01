@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.1.2
+
+### Fixed
+
+- Automatic low sun never raises the bloom above your normal one. It used a bloom of its
+  own (0.5), so with the normal one lower it brought back the white glare it is there to
+  prevent.
+
+### Changed
+
+- Sun shadows start switched off in automatic low sun. They cost frame rate and the bloom is
+  what reduces the glare. Turn them on with `/ef lowsun shadows basic` or `full`.
+
 ## 2.1.1
 
 ### Removed
