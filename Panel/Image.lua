@@ -6,9 +6,10 @@ local INNER = Panel.INNER
 local SUB_TOP = -32
 local SUB_HEIGHT = Panel.PAGE_HEIGHT + SUB_TOP
 local COL2 = 262
-local SUBS = { "light", "effects" }
+local SUBS = { "light", "effects", "lowsun" }
 local SUB_DEFAULT = "light"
 local WRITE_EVERY = 0.2
+local WINDOW_STEP_HOURS = 0.5
 
 Panel.IMAGE_LAYOUT = { width = INNER, height = Panel.PAGE_HEIGHT, subTop = SUB_TOP, subHeight = SUB_HEIGHT }
 
@@ -41,8 +42,9 @@ local function RefreshLooks(ui)
 	local look = trialLook or P.Style(period)
 	ui.looks:Set(look)
 	if trialLook then
+		local question = P.TrialKind() == "lowsun" and L.IMG_KEEP_QUESTION_LOWSUN or L.IMG_KEEP_QUESTION
 		ui.lookHint:Hide()
-		ui.keepText:SetText(GOLD .. L.IMG_KEEP_QUESTION:format(left) .. "|r")
+		ui.keepText:SetText(GOLD .. question:format(left) .. "|r")
 		ui.keepText:Show()
 		ui.keep:Show()
 		ui.revert:Show()
@@ -54,13 +56,18 @@ local function RefreshLooks(ui)
 	end
 	local night = ns.Auto.NightInfo()
 	local text
-	if night == nil then
+	if period == "lowsun" then
+		text = L.IMG_NOW_PERIOD:format(P.PeriodName(period), GOLD, P.LookName(look))
+	elseif night == nil then
 		text = L.IMG_NOW:format(GOLD, P.LookName(look))
 	else
 		text = L.IMG_NOW_PERIOD:format(P.PeriodName(night and "night" or "day"), GOLD, P.LookName(look))
 	end
 	if trialLook then
 		text = text .. L.IMG_ON_TRIAL
+	elseif period == "lowsun" then
+		local normal = P.NormalPeriod()
+		text = text .. L.IMG_OTHER_PERIOD:format(P.PeriodName(normal), P.LookName(P.Style(normal)))
 	elseif db.nightAuto == true then
 		local other = period == "night" and "day" or "night"
 		text = text .. L.IMG_OTHER_PERIOD:format(P.PeriodName(other), P.LookName(P.Style(other)))
@@ -74,7 +81,10 @@ local function RefreshNote(ui)
 	local combat = ns.InCombat() and (GOLD .. L.IMG_COMBAT .. "|r") or nil
 
 	local lines = {}
-	if db.nightAuto == true then
+	local period = P.Period()
+	if period == "lowsun" then
+		lines[#lines + 1] = L.IMG_LOWSUN_NOTE:format(P.LookName(P.Style(P.NormalPeriod())))
+	elseif db.nightAuto == true then
 		lines[#lines + 1] = L.IMG_NIGHT_NOTE:format(P.LookName(P.Style("day")), P.LookName(P.Style("night")),
 			P.PeriodName(P.Period()))
 		if ns.Auto.NightInfo() == nil then
@@ -83,7 +93,10 @@ local function RefreshNote(ui)
 	else
 		lines[#lines + 1] = L.IMG_CUSTOM_NOTE
 	end
-	if P.Bloom() == nil then
+	if db.lowSunAuto == true and period ~= "lowsun" then
+		lines[#lines + 1] = L.IMG_LOWSUN_LINE:format(P.SunNowText())
+	end
+	if P.Bloom() == nil and period ~= "lowsun" then
 		lines[#lines + 1] = GREY .. L.IMG_BLOOM_UNTOUCHED .. "|r"
 	end
 	lines[#lines + 1] = combat
@@ -122,13 +135,50 @@ local function RefreshNote(ui)
 end
 Panel.RefreshImageNote = RefreshNote
 
+local function RefreshSun(ui)
+	local P, db = ns.Profiles, ns.db
+	local _, left = P.TrialInfo()
+	local onTrial = P.TrialKind() == "lowsun"
+	ui.sun:SetChecked(db.lowSunAuto == true)
+	ui.lowSun:SetChecked(db.lowSunAuto == true)
+	ui.sunTry:SetUsable(not onTrial)
+	if onTrial then
+		ui.sunStatus:Hide()
+		ui.sunKeepText:SetText(GOLD .. L.IMG_KEEP_QUESTION_LOWSUN:format(left) .. "|r")
+		ui.sunKeepText:Show()
+		ui.sunKeep:Show()
+		ui.sunRevert:Show()
+	else
+		ui.sunKeepText:Hide()
+		ui.sunKeep:Hide()
+		ui.sunRevert:Hide()
+		local colour = ns.Auto.LowSunInfo().active and GOLD or GREY
+		ui.sunStatus:SetText(colour .. L.LOWSUN_ON_NOW:format(P.SunNowText()) .. "|r")
+		ui.sunStatus:Show()
+	end
+	ui.sunShadows:Set(P.SunShadows())
+	local notes = {}
+	for _, note in ipairs(P.SunShadowNotes()) do
+		notes[#notes + 1] = (note.overLab and GOLD or GREY) .. note.text .. "|r"
+	end
+	ui.sunHint:SetText(table.concat(notes, "\n"))
+	local lines = {
+		L.SUN_NOTE:format(P.LookName(P.Style("lowsun")), P.LookText(P.LookValues("lowsun")),
+			ns.Cvar.Text(P.LowSunBloom())),
+	}
+	lines[#lines + 1] = ns.InCombat() and (GOLD .. L.IMG_COMBAT .. "|r") or nil
+	ui.noteSun:SetText(table.concat(lines, "\n"))
+end
+Panel.RefreshLowSun = RefreshSun
+
 local function Build(page)
 	local P = ns.Profiles
-	local ui = { sliders = {}, pages = {}, lastInput = -10, sub = SUB_DEFAULT }
+	local ui = { sliders = {}, windowSliders = {}, pages = {}, lastInput = -10, sub = SUB_DEFAULT }
 
 	ui.subChoice = W.Choice(page, {
 		{ value = "light", text = L.IMG_SUB_LIGHT, tip = L.IMG_SUB_LIGHT_TIP },
 		{ value = "effects", text = L.IMG_SUB_EFFECTS, tip = L.IMG_SUB_EFFECTS_TIP },
+		{ value = "lowsun", text = L.IMG_SUB_LOWSUN, tip = L.IMG_SUB_LOWSUN_TIP },
 	}, 96, 22, 6, function(value)
 		Panel.SelectImageSub(value)
 	end)
@@ -151,7 +201,7 @@ local function Build(page)
 		W.Place(container, page, 0, SUB_TOP)
 		ui.pages[id] = container
 	end
-	local light, effects = ui.pages.light, ui.pages.effects
+	local light, effects, sun = ui.pages.light, ui.pages.effects, ui.pages.lowsun
 
 	local pending, scheduled = {}, false
 	local function Flush()
@@ -159,22 +209,35 @@ local function Build(page)
 		if next(pending) == nil then
 			return
 		end
-		if P.TrialActive() and (pending.Brightness or pending.Contrast or pending.Gamma) then
-			P.KeepLook()
-		end
-		ns.State.Touch(L.IMG_UNDO_STEP)
-		local batch = pending
+		local batch, image = pending, {}
 		pending = {}
 		for name, value in pairs(batch) do
-			if P.LIVE[name] then
-				P.SetLive(name, value)
+			local window, edge = name:match("^window:(%a+):(%a+)$")
+			if window then
+				P.SetSunWindow(window, edge == "from" and value or nil, edge == "to" and value or nil, true)
 			else
-				P.SetPicture(name, value)
+				image[name] = value
+			end
+		end
+		if next(image) ~= nil then
+			if P.TrialKind() == "look" and (image.Brightness or image.Contrast or image.Gamma) then
+				P.KeepLook()
+			end
+			if P.TrialKind() ~= "lowsun" then
+				ns.State.Touch(L.IMG_UNDO_STEP)
+			end
+			for name, value in pairs(image) do
+				if P.LIVE[name] then
+					P.SetLive(name, value)
+				else
+					P.SetPicture(name, value)
+				end
 			end
 		end
 		if ui.note then
 			RefreshLooks(ui)
 			RefreshNote(ui)
+			RefreshSun(ui)
 		end
 	end
 	local function Queue(name, value)
@@ -211,20 +274,27 @@ local function Build(page)
 		P.KeepLook()
 	end, 22)
 	W.Place(ui.keep, light, 276, -48)
-	W.Tooltip(ui.keep, L.IMG_KEEP, L.IMG_KEEP_TIP)
+	W.Tooltip(ui.keep, L.IMG_KEEP, function()
+		return P.TrialKind() == "lowsun" and L.IMG_KEEP_TIP_LOWSUN or L.IMG_KEEP_TIP
+	end)
 	ui.revert = W.Button(light, L.IMG_REVERT, 110, function()
 		P.RevertLook()
 	end, 22)
 	W.Place(ui.revert, light, 392, -48)
-	W.Tooltip(ui.revert, L.IMG_REVERT, L.IMG_REVERT_TIP)
+	W.Tooltip(ui.revert, L.IMG_REVERT, function()
+		return P.TrialKind() == "lowsun" and L.IMG_REVERT_TIP_LOWSUN or L.IMG_REVERT_TIP
+	end)
 
 	ui.night = W.Check(light, L.IMG_NIGHT, function(checked)
 		P.SetNightAuto(checked)
 	end)
 	W.Place(ui.night, light, 0, -76)
 	W.Tooltip(ui.night, L.IMG_NIGHT, L.IMG_NIGHT_TIP)
-	ui.nightHelp = Panel.OneLine(W.Text(light, W.FONT_MUTED, L.IMG_NIGHT_HELP, 336))
-	ui.nightHelp:SetPoint("TOPLEFT", light, "TOPLEFT", 172, -82)
+	ui.lowSun = W.Check(light, L.IMG_LOWSUN, function(checked)
+		P.SetLowSunAuto(checked)
+	end)
+	W.Place(ui.lowSun, light, COL2, -76)
+	W.Tooltip(ui.lowSun, L.IMG_LOWSUN, L.IMG_LOWSUN_TIP)
 
 	local defs = {
 		{ name = "Brightness", label = L.IMG_BRIGHTNESS, min = 0, max = 100, step = 1, pattern = "%d", x = 0, y = -108,
@@ -352,6 +422,79 @@ local function Build(page)
 	ui.note = W.Text(effects, W.FONT_SMALL, nil, INNER)
 	ui.note:SetPoint("TOPLEFT", effects, "TOPLEFT", 0, -326)
 
+	ui.sun = W.Check(sun, L.IMG_LOWSUN, function(checked)
+		P.SetLowSunAuto(checked)
+	end)
+	W.Place(ui.sun, sun, 0, 0)
+	W.Tooltip(ui.sun, L.IMG_LOWSUN, L.IMG_LOWSUN_TIP)
+	ui.sunTry = W.Button(sun, L.SUN_TRY, 130, function()
+		P.TryLowSun()
+	end, 22)
+	W.Place(ui.sunTry, sun, INNER - 130, 0)
+	W.Tooltip(ui.sunTry, L.SUN_TRY, L.SUN_TRY_TIP:format(P.TRIAL_SECONDS))
+
+	ui.sunStatus = Panel.OneLine(W.Text(sun, W.FONT_SMALL, nil, INNER))
+	ui.sunStatus:SetPoint("TOPLEFT", sun, "TOPLEFT", 0, -33)
+	ui.sunKeepText = Panel.OneLine(W.Text(sun, W.FONT_TEXT, nil, 268))
+	ui.sunKeepText:SetPoint("TOPLEFT", sun, "TOPLEFT", 0, -33)
+	ui.sunKeep = W.Button(sun, L.IMG_KEEP, 110, function()
+		P.KeepLook()
+	end, 22)
+	W.Place(ui.sunKeep, sun, 276, -28)
+	W.Tooltip(ui.sunKeep, L.IMG_KEEP, L.IMG_KEEP_TIP_LOWSUN)
+	ui.sunRevert = W.Button(sun, L.IMG_REVERT, 110, function()
+		P.RevertLook()
+	end, 22)
+	W.Place(ui.sunRevert, sun, 392, -28)
+	W.Tooltip(ui.sunRevert, L.IMG_REVERT, L.IMG_REVERT_TIP_LOWSUN)
+
+	ui.sunIntro = W.Text(sun, W.FONT_MUTED, L.SUN_INTRO, INNER)
+	ui.sunIntro:SetPoint("TOPLEFT", sun, "TOPLEFT", 0, -56)
+
+	local windows = {
+		{ window = "dawn", edge = "from", label = L.SUN_DAWN_FROM, x = 0, y = -108 },
+		{ window = "dawn", edge = "to", label = L.SUN_DAWN_TO, x = COL2, y = -108 },
+		{ window = "dusk", edge = "from", label = L.SUN_DUSK_FROM, x = 0, y = -170 },
+		{ window = "dusk", edge = "to", label = L.SUN_DUSK_TO, x = COL2, y = -170 },
+	}
+	for _, def in ipairs(windows) do
+		local lastHour = ns.Auto.DAY_MINUTES / 60
+		local holder = W.Slider(sun, {
+			label = def.label, min = 0, max = def.edge == "to" and lastHour or lastHour - WINDOW_STEP_HOURS,
+			step = WINDOW_STEP_HOURS, width = 170, holderWidth = 246, tip = L.SUN_WINDOW_TIP,
+			format = function(hours)
+				return ns.Auto.ClockText(hours * 60)
+			end,
+			onChange = function(hours)
+				Queue(("window:%s:%s"):format(def.window, def.edge), hours * 60)
+			end,
+		})
+		W.Place(holder, sun, def.x, def.y)
+		holder.window, holder.edge = def.window, def.edge
+		ui.windowSliders[#ui.windowSliders + 1] = holder
+	end
+
+	W.Separator(sun, -232, INNER)
+	local shadowLabel = W.Label(sun, L.SUN_SHADOWS, 0, -242)
+	local shadowHelp = W.Text(sun, W.FONT_MUTED, L.SUN_SHADOWS_HELP)
+	shadowHelp:SetPoint("LEFT", shadowLabel, "RIGHT", 8, 0)
+	local shadowTips = { off = L.SUN_SHADOWS_OFF_NOTE, basic = L.SUN_SHADOWS_BASIC_TIP .. " " .. L.SUN_SHADOWS_COST,
+		full = L.SUN_SHADOWS_FULL_TIP .. " " .. L.SUN_SHADOWS_COST }
+	local shadowOptions = {}
+	for _, value in ipairs(P.SUN_SHADOW_ORDER) do
+		shadowOptions[#shadowOptions + 1] = { value = value, text = P.SunShadowsName(value),
+			tipTitle = L.UNDO_SUN_SHADOWS:format(P.SunShadowsName(value)), tip = shadowTips[value] }
+	end
+	ui.sunShadows = W.Choice(sun, shadowOptions, 96, 22, 6, function(value)
+		P.SetSunShadows(value)
+	end)
+	ui.sunShadows:Place(0, -262)
+	ui.sunHint = W.Text(sun, W.FONT_SMALL, nil, INNER)
+	ui.sunHint:SetPoint("TOPLEFT", sun, "TOPLEFT", 0, -292)
+
+	ui.noteSun = W.Text(sun, W.FONT_SMALL, nil, INNER)
+	ui.noteSun:SetPoint("TOPLEFT", sun, "TOPLEFT", 0, -348)
+
 	local saved = ns.db and ns.db.panel and ns.db.panel.imageSub
 	if saved and ui.pages[saved] then
 		ui.sub = saved
@@ -376,6 +519,10 @@ local function Refresh(ui)
 			end
 			holder:Set(value)
 		end
+		for _, holder in ipairs(ui.windowSliders) do
+			local from, to = ns.Auto.Window(holder.window)
+			holder:Set((holder.edge == "from" and from or to) / 60)
+		end
 	end
 	ui.undo:SetUsable(ns.State.UndoCount() > 0 or P.TrialActive())
 	ui.fog:Set(P.Fog())
@@ -387,6 +534,7 @@ local function Refresh(ui)
 	ui.weather:Set(P.Weather() or "auto")
 	RefreshLooks(ui)
 	RefreshNote(ui)
+	RefreshSun(ui)
 end
 
 function Panel.SelectImageSub(id)

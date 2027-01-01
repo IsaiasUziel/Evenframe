@@ -254,7 +254,149 @@ function Auto.IsNight()
 	return (Auto.NightInfo()) == true
 end
 
+local DAY_MINUTES = 24 * 60
+local WINDOWS = { "dawn", "dusk" }
+local WINDOW_DEFAULTS = { dawn = { from = 5 * 60, to = 8 * 60 }, dusk = { from = 17 * 60, to = 20 * 60 } }
+Auto.WINDOWS, Auto.WINDOW_DEFAULTS, Auto.DAY_MINUTES = WINDOWS, WINDOW_DEFAULTS, DAY_MINUTES
+local forced = false
+
+local function Minute(value, isEnd)
+	value = tonumber(value)
+	if not value then
+		return nil
+	end
+	value = math.floor(value + 0.5)
+	if value < 0 or value > (isEnd and DAY_MINUTES or DAY_MINUTES - 1) then
+		return nil
+	end
+	return value
+end
+
+function Auto.CleanWindows(saved)
+	if type(saved) ~= "table" then
+		return nil
+	end
+	local out
+	for _, id in ipairs(WINDOWS) do
+		local window = saved[id]
+		local from = type(window) == "table" and Minute(window.from) or nil
+		local to = type(window) == "table" and Minute(window.to, true) or nil
+		if from and to and (from ~= WINDOW_DEFAULTS[id].from or to ~= WINDOW_DEFAULTS[id].to) then
+			out = out or {}
+			out[id] = { from = from, to = to }
+		end
+	end
+	return out
+end
+
+function Auto.IsWindow(id)
+	return type(id) == "string" and WINDOW_DEFAULTS[id] ~= nil
+end
+
+function Auto.Window(id)
+	local default = WINDOW_DEFAULTS[id]
+	if not default then
+		return nil
+	end
+	local saved = ns.db and type(ns.db.lowSunWindows) == "table" and ns.db.lowSunWindows[id] or nil
+	local from = type(saved) == "table" and Minute(saved.from) or nil
+	local to = type(saved) == "table" and Minute(saved.to, true) or nil
+	if from and to then
+		return from, to
+	end
+	return default.from, default.to
+end
+
+function Auto.SetWindow(id, from, to)
+	local db = ns.db
+	from, to = Minute(from), Minute(to, true)
+	if not db or not WINDOW_DEFAULTS[id] or not from or not to then
+		return false
+	end
+	local windows = type(db.lowSunWindows) == "table" and db.lowSunWindows or {}
+	windows[id] = { from = from, to = to }
+	db.lowSunWindows = Auto.CleanWindows(windows)
+	return true
+end
+
+function Auto.ValidWindow(from, to)
+	return Minute(from) ~= nil and Minute(to, true) ~= nil
+end
+
+function Auto.InWindow(now, from, to)
+	if from == to then
+		return false
+	end
+	if from < to then
+		return now >= from and now < to
+	end
+	return now >= from or now < to
+end
+
+function Auto.ClockText(minutes)
+	minutes = tonumber(minutes) or 0
+	return ("%02d:%02d"):format(math.floor(minutes / 60), minutes % 60)
+end
+
+function Auto.ParseClock(text, isEnd)
+	text = tostring(text or ""):gsub("%s+", "")
+	local hour, minute = text:match("^(%d%d?)[:.h](%d%d)$")
+	if not hour then
+		hour, minute = text:match("^(%d%d?)h?$"), "0"
+	end
+	hour, minute = tonumber(hour), tonumber(minute)
+	if not hour or not minute or minute > 59 then
+		return nil
+	end
+	return Minute(hour * 60 + minute, isEnd)
+end
+
+function Auto.LowSunInfo()
+	local db = ns.db
+	local hour, minute = GameClock()
+	local info = { hour = hour, minute = minute, active = false, reason = "off" }
+	if forced then
+		info.active, info.reason = true, "trial"
+	elseif not db or db.lowSunAuto ~= true then
+		info.reason = "off"
+	elseif not db.active then
+		info.reason = "paused"
+	elseif ns.Profiles and ns.Profiles.InInstance() then
+		info.reason = "instance"
+	elseif not hour then
+		info.reason = "noclock"
+	else
+		info.reason = "outside"
+		local now = hour * 60 + minute
+		for _, id in ipairs(WINDOWS) do
+			local from, to = Auto.Window(id)
+			if Auto.InWindow(now, from, to) then
+				info.active, info.reason, info.window = true, "window", id
+				break
+			end
+		end
+	end
+	return info
+end
+
+function Auto.ForceLowSun(state)
+	forced = state and true or false
+end
+
+function Auto.LowSunForced()
+	return forced
+end
+
 local SCHEDULE = {
+	{
+		id = "lowsun",
+		enabled = function(db)
+			return db.lowSunAuto == true or forced
+		end,
+		active = function()
+			return Auto.LowSunInfo().active
+		end,
+	},
 	{
 		id = "night",
 		enabled = function(db)
@@ -277,11 +419,11 @@ function Auto.Scheduled()
 	return false
 end
 
-function Auto.Period()
+function Auto.Period(except)
 	local db = ns.db
 	if db then
 		for _, period in ipairs(SCHEDULE) do
-			if period.enabled(db) and period.active() then
+			if period.id ~= except and period.enabled(db) and period.active() then
 				return period.id
 			end
 		end
@@ -291,7 +433,10 @@ end
 
 function Auto.CheckPeriod()
 	local db, P = ns.db, ns.Profiles
-	if not db or not P or not Auto.Scheduled() or not db.active then
+	if not db or not P or not db.active then
+		return false
+	end
+	if not Auto.Scheduled() and db.appliedPeriod ~= "lowsun" then
 		return false
 	end
 	if P.TrialActive() or ns.IsPending("look") then
@@ -300,7 +445,11 @@ function Auto.CheckPeriod()
 	if ns.Bench and ns.Bench.IsRunning() then
 		return false
 	end
-	if (db.appliedPeriod or "day") == P.Period() then
+	local applied, period = db.appliedPeriod or "day", P.Period()
+	if applied == period then
+		return false
+	end
+	if (applied == "lowsun" or period == "lowsun") and ns.Setup and ns.Setup.IsRunning() then
 		return false
 	end
 	P.ApplyPeriod()
@@ -342,7 +491,7 @@ function Auto.NightStatus()
 		night = night, source = source, dayTime = DayTimeState(),
 		hour = hour, minute = minute,
 		event = diel.registered, eventCount = diel.count, eventLast = diel.last,
-		watching = watching, period = Auto.Period(),
+		watching = watching, period = Auto.Period(), lowSun = Auto.LowSunInfo(),
 	}
 end
 
@@ -366,9 +515,14 @@ ns.Listen("PLAYER_ENTERING_WORLD", function()
 			if ns.Profiles and ns.Profiles.FinishStaleTrial then
 				ns.Profiles.FinishStaleTrial()
 			end
+			if ns.Profiles and ns.Profiles.RecoverLowSun then
+				ns.Profiles.RecoverLowSun()
+			end
 			Auto.CheckPeriod()
 			Auto.PeriodWatch()
 		end)
+	elseif ns.db and ns.db.lowSunAuto == true then
+		ns.After(3.5, Auto.CheckPeriod)
 	end
 	Auto.Schedule(3)
 end)

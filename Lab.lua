@@ -146,6 +146,8 @@ function Lab.Plan()
 			reason = "LAB_SKIP_PROTECTED"
 		elseif ns.db and type(ns.db.overrides) == "table" and ns.db.overrides[def.cvar] ~= nil then
 			reason = "LAB_SKIP_ALREADY"
+		elseif def.cvar == "shadowMode" and ns.db and ns.Profiles.SunShadowMode(ns.db.active) ~= nil then
+			reason = "LAB_SKIP_LOWSUN"
 		else
 			reason = Unavailable(def)
 			if not reason then

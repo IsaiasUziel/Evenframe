@@ -363,7 +363,8 @@ end
 local HELP = {
 	"HELP_PANEL", "HELP_PROFILES", "HELP_TIER", "HELP_RAID", "HELP_SETUP", "HELP_UNDO", "HELP_SAVE", "HELP_AUTO",
 	"HELP_MEASURE", "HELP_COMPARE", "HELP_STOP", "HELP_LAB", "HELP_LAB_STOP", "HELP_HISTORY", "HELP_MEMORY", "HELP_FPS",
-	"HELP_HZ", "HELP_CAP", "HELP_DYNAMIC", "HELP_IMAGE", "HELP_LOOK", "HELP_NIGHT", "HELP_FOG", "HELP_MINIMAP",
+	"HELP_HZ", "HELP_CAP", "HELP_DYNAMIC", "HELP_IMAGE", "HELP_LOOK", "HELP_NIGHT", "HELP_LOWSUN", "HELP_FOG",
+	"HELP_MINIMAP",
 	"HELP_LANG", "HELP_EXPERIMENTAL", "HELP_RESTORE", "HELP_DIAG",
 }
 
@@ -388,10 +389,38 @@ function UI.LookStatus()
 	else
 		ns.Print(L.LOOK_STATUS:format(GOLD, P.LookName(P.Style("day")), P.LookText(P.LookValues("day"))))
 	end
+	if db.lowSunAuto == true or P.Period() == "lowsun" then
+		ns.Detail(L.LOOK_STATUS_LOWSUN:format(GOLD, P.LookName(P.Style("lowsun")), P.LookText(P.LookValues("lowsun")),
+			P.SunNowText()))
+	end
 	if trialLook then
 		ns.Detail(L.LOOK_STATUS_TRIAL:format(P.LookName(trialLook)))
 	end
 	ns.Detail(L.LOOK_USAGE)
+end
+
+function UI.LowSunStatus()
+	local P, db = ns.Profiles, ns.db or {}
+	ns.Print(L.LOWSUN_STATUS:format(YesNo(db.lowSunAuto == true), P.SunWindowsText(), P.SunShadowsName(P.SunShadows()),
+		P.SunNowText()))
+	ns.Detail(L.CMD_LOWSUN_USAGE)
+end
+
+local function SunShadowText()
+	local P, db = ns.Profiles, ns.db or {}
+	local status, wanted, base, saving = P.SunShadowStatus(db.active or db.base or "")
+	if status == "off" then
+		return L.DG_SUN_OFF
+	elseif status == "city" then
+		return L.DG_SUN_CITY
+	elseif status == "missing" then
+		return L.DG_SUN_MISSING
+	elseif status ~= "rules" then
+		return L.DG_SUN_OWN
+	elseif saving then
+		return L.DG_SUN_RULES_LAB:format(Cvar.Text(wanted), Cvar.Text(base))
+	end
+	return L.DG_SUN_RULES:format(Cvar.Text(wanted), Cvar.Text(base))
 end
 
 function UI.TierStatus()
@@ -418,6 +447,10 @@ local function ImageLines()
 	ns.Detail(L.DG_NIGHT:format(YesNo(db.nightAuto == true), now, tostring(status.source), dayTime, event, clock,
 		ns.Auto.NIGHT_FROM, ns.Auto.NIGHT_TO, ns.Auto.PERIOD_TICK, status.watching and L.DG_WATCH_ON or L.DG_WATCH_OFF,
 		P.PeriodName(db.appliedPeriod or "day")))
+	ns.Detail(L.DG_LOWSUN:format(YesNo(db.lowSunAuto == true), clock, dayTime, P.SunWindowsText(),
+		P.PeriodName(status.period), P.SunNowText(), P.PeriodName(db.appliedPeriod or "day"),
+		P.LookName(P.Style("lowsun")), P.LookText(P.LookValues("lowsun")), Cvar.Text(P.LowSunBloom()),
+		P.SunShadowsName(P.SunShadows()), SunShadowText()))
 
 	local function Number(value)
 		return value ~= nil and Cvar.Text(value) or L.DG_UNTOUCHED
@@ -695,11 +728,15 @@ local COMMANDS = {
 	ui = "ui", panel = "ui", profile = "profile", help = "help", ["?"] = "help", measure = "measure",
 	compare = "compare", stop = "stop", lab = "lab", history = "history", memory = "memory", fps = "fps",
 	auto = "auto", cap = "cap", hz = "hz", dynamic = "dynamic", restore = "restore", image = "image",
-	look = "look", looks = "look", night = "night", fog = "fog", undo = "undo", save = "save",
+	look = "look", looks = "look", night = "night", lowsun = "lowsun", fog = "fog", undo = "undo", save = "save",
 	minimap = "minimap", experimental = "experimental", diag = "diag", lang = "lang", language = "lang",
 	setup = "setup", tier = "tier", raid = "raid",
 }
-local WORDS = { on = "on", off = "off", yes = "on", no = "off", stop = "stop", minimal = "minimal", full = "full" }
+local WORDS = {
+	on = "on", off = "off", yes = "on", no = "off", stop = "stop", minimal = "minimal", full = "full",
+	try = "try", keep = "keep", back = "back", status = "status", shadows = "shadows", basic = "basic",
+	dawn = "dawn", dusk = "dusk",
+}
 
 local function Command(word)
 	return COMMANDS[word] or ns.Alias("commands", word)
@@ -710,6 +747,48 @@ local function Word(text)
 	return WORDS[word] or ns.Alias("words", word) or word
 end
 UI.Word = Word
+
+function UI.LowSunCommand(rest)
+	local P = ns.Profiles
+	local words = {}
+	for word in tostring(rest or ""):gmatch("%S+") do
+		words[#words + 1] = word
+	end
+	local sub = Word(words[1] or "")
+	if sub == "" then
+		P.ToggleLowSunAuto()
+	elseif sub == "on" or sub == "off" then
+		P.SetLowSunAuto(sub == "on")
+	elseif sub == "try" then
+		P.TryLowSun()
+	elseif sub == "keep" or sub == "back" then
+		if P.TrialKind() ~= "lowsun" then
+			ns.Print(L.LOWSUN_NO_TRIAL)
+		elseif sub == "keep" then
+			P.KeepLook()
+		else
+			P.RevertLook()
+		end
+	elseif sub == "shadows" then
+		local value = Word(words[2] or "")
+		if P.IsSunShadows(value) then
+			P.SetSunShadows(value)
+		else
+			ns.Print(L.CMD_LOWSUN_USAGE)
+		end
+	elseif ns.Auto.IsWindow(sub) then
+		local from, to = ns.Auto.ParseClock(words[2]), ns.Auto.ParseClock(words[3], true)
+		if from and to then
+			P.SetSunWindow(sub, from, to)
+		else
+			ns.Print(L.LOWSUN_WINDOW_BAD)
+		end
+	elseif sub == "status" then
+		UI.LowSunStatus()
+	else
+		ns.Print(L.CMD_LOWSUN_USAGE)
+	end
+end
 
 function UI.Command(message)
 	if not ns.db then
@@ -784,6 +863,8 @@ function UI.Command(message)
 		end
 	elseif command == "night" then
 		P.ToggleNightAuto()
+	elseif command == "lowsun" then
+		UI.LowSunCommand(rest)
 	elseif command == "fog" then
 		local sub = Word(rest)
 		if sub == "" then

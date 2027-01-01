@@ -53,12 +53,13 @@ local LOOK_KEYS = { "Brightness", "Contrast", "Gamma" }
 local PERIODS = {
 	day = { slot = "Day", look = "custom", nameKey = "PERIOD_DAY", suffixKey = "PERIOD_SUFFIX_DAY" },
 	night = { slot = "Night", look = "night", nameKey = "PERIOD_NIGHT", suffixKey = "PERIOD_SUFFIX_NIGHT" },
+	lowsun = { slot = "LowSun", look = "lowsun", nameKey = "PERIOD_LOWSUN", suffixKey = "PERIOD_SUFFIX_LOWSUN" },
 }
 local SLOT = {}
 for id, period in pairs(PERIODS) do
 	SLOT[id] = period.slot
 end
-local NIGHT_LOOK_DEFAULT = PERIODS.night.look
+local NIGHT_LOOK_DEFAULT, LOWSUN_LOOK_DEFAULT = PERIODS.night.look, PERIODS.lowsun.look
 
 function P.IsPeriod(id)
 	return type(id) == "string" and PERIODS[id] ~= nil
@@ -141,6 +142,108 @@ function P.LookValues(period, style)
 		or { Brightness = P.NEUTRAL.Brightness, Contrast = P.NEUTRAL.Contrast, Gamma = P.NEUTRAL.Gamma }
 end
 
+local LOWSUN_BLOOM = 0.5
+local SUN_SHADOW_MODE = { off = false, basic = 1, full = 2 }
+local SUN_SHADOW_KEYS = { off = "SUN_SHADOWS_OFF", basic = "SUN_SHADOWS_BASIC", full = "SUN_SHADOWS_FULL" }
+local SUN_SHADOWS_DEFAULT = "basic"
+P.LOWSUN_BLOOM, P.SUN_SHADOWS_DEFAULT = LOWSUN_BLOOM, SUN_SHADOWS_DEFAULT
+P.SUN_SHADOW_ORDER = { "off", "basic", "full" }
+P.SUN_SHADOW_MODE = SUN_SHADOW_MODE
+
+function P.NormalPeriod()
+	local period = ns.Auto and ns.Auto.Period and ns.Auto.Period("lowsun") or nil
+	return P.IsPeriod(period) and period or "day"
+end
+
+function P.LowSunInForce()
+	return ns.db ~= nil and ns.db.appliedPeriod == "lowsun"
+end
+
+function P.LowSunBloom()
+	local value = ns.db and tonumber(ns.db.lowSunBloom)
+	if not value or value < 0 or value > 1 then
+		return LOWSUN_BLOOM
+	end
+	return math.floor(value * 10 + 0.5) / 10
+end
+
+function P.IsSunShadows(value)
+	return type(value) == "string" and SUN_SHADOW_MODE[value] ~= nil
+end
+
+function P.SunShadows()
+	local value = ns.db and ns.db.lowSunShadows
+	return P.IsSunShadows(value) and value or SUN_SHADOWS_DEFAULT
+end
+
+function P.SunShadowsName(value)
+	return L[SUN_SHADOW_KEYS[value] or SUN_SHADOW_KEYS[SUN_SHADOWS_DEFAULT]]
+end
+
+function P.SunShadowStatus(id)
+	local wanted = SUN_SHADOW_MODE[P.SunShadows()]
+	if not wanted then
+		return "off"
+	end
+	if id == "city" then
+		return "city", wanted
+	end
+	if not Cvar.Has("shadowMode") then
+		return "missing", wanted
+	end
+	local base, saving = P.ShadowBase()
+	if base == nil then
+		return "own", wanted
+	end
+	if base >= wanted then
+		return "enough", wanted, base, saving
+	end
+	return "rules", wanted, base, saving
+end
+
+function P.SunShadowNotes()
+	local db = ns.db or {}
+	local status, _, base, saving = P.SunShadowStatus(db.active or db.base or "")
+	if status == "off" then
+		return { { text = L.SUN_SHADOWS_OFF_NOTE } }
+	elseif status == "city" then
+		return { { text = L.SUN_SHADOWS_CITY } }
+	elseif status == "missing" then
+		return { { text = L.SUN_SHADOWS_MISSING } }
+	elseif status ~= "rules" then
+		return { { text = L.SUN_SHADOWS_NOT_NEEDED } }
+	end
+	local notes = {}
+	if saving then
+		notes[#notes + 1] = { text = L.SUN_SHADOWS_OVER_LAB:format(Cvar.Text(base)), overLab = true }
+	end
+	notes[#notes + 1] = { text = L.SUN_SHADOWS_COST }
+	return notes
+end
+
+function P.SunShadowMode(id)
+	if not P.LowSunInForce() or not P.DEF[id] then
+		return nil
+	end
+	local status, wanted = P.SunShadowStatus(id)
+	return status == "rules" and wanted or nil
+end
+
+local function NormalBloom()
+	local bloom = P.Bloom()
+	if bloom ~= nil then
+		return bloom
+	end
+	return Lookup(ns.db and ns.db.previous, "bloomUserMult")
+end
+
+function P.BloomInForce()
+	if P.LowSunInForce() then
+		return P.LowSunBloom()
+	end
+	return P.Bloom()
+end
+
 function P.AdoptLook()
 	local db = ns.db
 	if not db or CleanLook(db.customDay) then
@@ -157,6 +260,21 @@ function P.AdoptLook()
 	return true
 end
 
+local function ClaimPeriod(period)
+	local db = ns.db
+	local applied = db.appliedPeriod or "day"
+	if applied == period or (applied ~= "lowsun" and period ~= "lowsun") then
+		db.appliedPeriod = period
+	end
+end
+
+function P.SettlePeriod()
+	local db = ns.db
+	if db and db.appliedPeriod == "lowsun" and P.Period() ~= "lowsun" then
+		db.appliedPeriod = P.Period()
+	end
+end
+
 function P.AdoptLookFrom(values)
 	local db = ns.db
 	if not db then
@@ -171,9 +289,15 @@ function P.AdoptLookFrom(values)
 		return false
 	end
 	local period = P.Period()
+	if period == "lowsun" then
+		period = P.NormalPeriod()
+		db["custom" .. SLOT[period]] = look
+		db["look" .. SLOT[period]] = "custom"
+		return true
+	end
 	db["custom" .. SLOT[period]] = look
 	db["look" .. SLOT[period]] = "custom"
-	db.appliedPeriod = period
+	ClaimPeriod(period)
 	return true
 end
 
@@ -184,6 +308,10 @@ local trialToken = 0
 
 function P.TrialActive()
 	return trial ~= nil
+end
+
+function P.TrialKind()
+	return trial and (trial.kind or "look") or nil
 end
 
 function P.TrialInfo()
@@ -198,6 +326,9 @@ local function EndTrial()
 	trial = nil
 	if ns.db then
 		ns.db.lookTrial = nil
+	end
+	if done and done.kind == "lowsun" and ns.Auto and ns.Auto.ForceLowSun then
+		ns.Auto.ForceLowSun(false)
 	end
 	return done
 end
@@ -217,22 +348,60 @@ local function CancelPendingPicture()
 	end
 end
 
+local function SunChanges(changes, entering)
+	local db = ns.db
+	if Cvar.Has("bloomUserMult") then
+		local bloom
+		if entering then
+			Remember({ "bloomUserMult" })
+			bloom = P.LowSunBloom()
+		else
+			bloom = NormalBloom()
+		end
+		if bloom ~= nil then
+			changes[#changes + 1] = { "bloomUserMult", bloom }
+		end
+	end
+	if db.active and Cvar.Has("shadowMode") then
+		local mode = P.SunShadowMode(db.active) or (P.ShadowBase())
+		if mode ~= nil then
+			changes[#changes + 1] = { "shadowMode", mode }
+		end
+	end
+end
+
 local function WriteLook(action, onDone, notice)
 	return ns.WhenSafe("look", function()
 		ns.Guard(function()
 			local db = ns.db
 			local period = P.Period()
+			local was = db.appliedPeriod
 			local look = P.LookValues(period)
-			local summary = ns.ApplyChanges({
+			local changes = {
 				{ "Brightness", look.Brightness }, { "Contrast", look.Contrast }, { "Gamma", look.Gamma },
-			}, nil, action or L.ACTION_LOOK)
+			}
 			db.appliedPeriod = period
+			if period == "lowsun" or was == "lowsun" then
+				SunChanges(changes, period == "lowsun")
+				if action == L.ACTION_NIGHT then
+					action = L.ACTION_LOWSUN
+				end
+			end
+			local summary = ns.ApplyChanges(changes, nil, action or L.ACTION_LOOK)
 			if onDone then
 				onDone(summary, period)
 			end
 			Refresh()
 		end)
 	end, notice)
+end
+
+local function FollowLowSun()
+	local db = ns.db
+	local applied, period = db.appliedPeriod or "day", P.Period()
+	if applied ~= period and (applied == "lowsun" or period == "lowsun") and ns.Auto and ns.Auto.CheckPeriod then
+		ns.Auto.CheckPeriod()
+	end
 end
 
 local function LookText(look)
@@ -251,10 +420,91 @@ local function LookAction(id)
 	return L.UNDO_LOOK:format(P.LookName(id))
 end
 
+local WINDOW_KEYS = { dawn = "LOWSUN_DAWN", dusk = "LOWSUN_DUSK" }
+
+function P.SunWindowName(id)
+	return L[WINDOW_KEYS[id] or WINDOW_KEYS.dawn]
+end
+
+function P.SunWindowsText()
+	local Auto, parts = ns.Auto, {}
+	for _, id in ipairs(Auto.WINDOWS) do
+		local from, to = Auto.Window(id)
+		parts[#parts + 1] = L.LOWSUN_WINDOW_TEXT:format(P.SunWindowName(id), Auto.ClockText(from), Auto.ClockText(to))
+	end
+	return table.concat(parts, ", ")
+end
+
+function P.SunNowText()
+	local info = ns.Auto.LowSunInfo()
+	local clock = info.hour and ("%02d:%02d"):format(info.hour, info.minute or 0) or nil
+	if info.reason == "window" then
+		return L.LOWSUN_NOW_WINDOW:format(clock, P.SunWindowName(info.window))
+	elseif info.reason == "outside" then
+		return L.LOWSUN_NOW_OUTSIDE:format(clock)
+	elseif info.reason == "trial" then
+		return L.LOWSUN_NOW_TRIAL
+	elseif info.reason == "instance" then
+		return L.LOWSUN_NOW_INSTANCE
+	elseif info.reason == "paused" then
+		return L.LOWSUN_NOW_PAUSED
+	elseif info.reason == "noclock" then
+		return L.LOWSUN_NOW_NOCLOCK
+	end
+	return L.LOWSUN_NOW_OFF
+end
+
+local SUN_FIELDS = { "lookLowSun", "customLowSun", "lowSunBloom", "lowSunShadows" }
+local function SunFields()
+	local db, out = ns.db, {}
+	for _, key in ipairs(SUN_FIELDS) do
+		out[key] = db[key]
+	end
+	out.customLowSun = CleanLook(db.customLowSun)
+	return out
+end
+
+local function WatchPeriods()
+	if ns.Auto and ns.Auto.PeriodWatch then
+		ns.Auto.PeriodWatch()
+	end
+end
+
+local function KeepLowSun()
+	local db = ns.db
+	local done = EndTrial()
+	if ns.State and ns.State.Push then
+		ns.State.Push(L.UNDO_LOWSUN_ON, done.before)
+	end
+	db.lowSunAuto = true
+	ns.Print(L.LOWSUN_ON:format(P.SunWindowsText()))
+	ns.Detail(L.LOWSUN_ON_NOW:format(P.SunNowText()))
+	WriteLook(L.ACTION_LOWSUN)
+	WatchPeriods()
+	Refresh()
+	return true
+end
+
+local function RevertLowSun(timeout)
+	local db = ns.db
+	local done = EndTrial()
+	for _, key in ipairs(SUN_FIELDS) do
+		db[key] = done.saved and done.saved[key] or nil
+	end
+	ns.Print(timeout and L.LOWSUN_TRY_UNCONFIRMED or L.LOWSUN_TRY_DISCARDED)
+	WriteLook(L.ACTION_LOWSUN_BACK)
+	WatchPeriods()
+	Refresh()
+	return true
+end
+
 function P.KeepLook()
 	local db = ns.db
 	if not db or not trial then
 		return false
+	end
+	if trial.kind == "lowsun" then
+		return KeepLowSun()
 	end
 	local done = EndTrial()
 	if ns.State and ns.State.Push then
@@ -273,6 +523,9 @@ function P.RevertLook(timeout)
 	end
 	if not timeout and Busy() then
 		return false
+	end
+	if trial.kind == "lowsun" then
+		return RevertLowSun(timeout)
 	end
 	local done = EndTrial()
 	local back = P.LookName(P.Style(P.Period()))
@@ -317,12 +570,31 @@ function P.FinishStaleTrial()
 	return true
 end
 
+local function PickLowSunTrialLook(id)
+	local db = ns.db
+	local key = "custom" .. SLOT.lowsun
+	if id == "custom" and not CleanLook(db[key]) then
+		db[key] = CurrentPicture()
+	end
+	db["look" .. SLOT.lowsun] = id
+	trial.style, trial.left = id, TRIAL_SECONDS
+	CancelPendingPicture()
+	ns.Print(L.LOOK_SET:format(P.LookName(id), PeriodSuffix("lowsun"), LookText(P.LookValues("lowsun"))))
+	WriteLook(LookAction(id))
+	Refresh()
+	return id
+end
+
 function P.SetLook(id)
 	local db = ns.db
 	if not db or not P.IsLook(id) or Busy() then
 		return
 	end
 	P.AdoptLook()
+	if trial and trial.kind == "lowsun" then
+		return PickLowSunTrialLook(id)
+	end
+	FollowLowSun()
 	local period = P.Period()
 	local name = P.LookName(id)
 	P.PushUndoLook(LookAction(id))
@@ -344,9 +616,13 @@ function P.TryLook(id)
 		return
 	end
 	P.AdoptLook()
+	if trial and trial.kind == "lowsun" then
+		return PickLowSunTrialLook(id)
+	end
 	if id == "custom" or ns.InCombat() then
 		return P.SetLook(id)
 	end
+	FollowLowSun()
 	local period = P.Period()
 	if trial and trial.period ~= period then
 		EndTrial()
@@ -420,10 +696,194 @@ function P.ToggleNightAuto()
 	return P.SetNightAuto(nil)
 end
 
+function P.SetLowSunAuto(state)
+	local db = ns.db
+	if not db or Busy() then
+		return
+	end
+	if state == nil then
+		state = db.lowSunAuto ~= true
+	end
+	state = state and true or false
+	if state == (db.lowSunAuto == true) then
+		Refresh()
+		return
+	end
+	P.AdoptLook()
+	P.PushUndoLook(state and L.UNDO_LOWSUN_ON or L.UNDO_LOWSUN_OFF)
+	db.lowSunAuto = state or nil
+	CancelPendingPicture()
+	if state then
+		Remember({ "bloomUserMult" })
+		ns.Print(L.LOWSUN_ON:format(P.SunWindowsText()))
+		ns.Detail(L.LOWSUN_ON_NOW:format(P.SunNowText()))
+		if P.SunShadows() ~= "off" then
+			ns.Detail(L.SUN_SHADOWS_SET:format(P.SunShadowsName(P.SunShadows())))
+			for _, line in ipairs(P.SunShadowNotes()) do
+				ns.Detail(line.text)
+			end
+		end
+	else
+		ns.Print(L.LOWSUN_OFF)
+	end
+	WriteLook(L.ACTION_LOWSUN, nil, L.COMBAT_LOOK_LATER)
+	WatchPeriods()
+	Refresh()
+	return state
+end
+
+function P.ToggleLowSunAuto()
+	return P.SetLowSunAuto(nil)
+end
+
+function P.TryLowSun()
+	local db = ns.db
+	if not db or Busy() then
+		return false
+	end
+	local refusal = (ns.Setup and ns.Setup.IsRunning() and L.LOWSUN_TRY_SETUP)
+		or (not db.active and L.LOWSUN_TRY_PAUSED)
+		or (ns.InCombat() and L.LOWSUN_TRY_COMBAT)
+		or (P.InInstance() and L.LOWSUN_TRY_INSTANCE)
+		or nil
+	if refusal then
+		ns.Print(refusal)
+		Refresh()
+		return false
+	end
+	if trial and trial.kind == "lowsun" then
+		trial.left = TRIAL_SECONDS
+		Refresh()
+		return true
+	end
+	if trial then
+		P.RevertLook()
+	end
+	FollowLowSun()
+	if P.Period() == "lowsun" then
+		ns.Print(L.LOWSUN_TRY_ALREADY)
+		Refresh()
+		return false
+	end
+	P.AdoptLook()
+	CancelPendingPicture()
+	local before = ns.State and ns.State.Capture(L.UNDO_LOWSUN_ON) or nil
+	trialToken = trialToken + 1
+	trial = { kind = "lowsun", period = "lowsun", style = P.Style("lowsun"), token = trialToken,
+		left = TRIAL_SECONDS, before = before, saved = SunFields() }
+	db.lookTrial = true
+	ns.Auto.ForceLowSun(true)
+	WatchPeriods()
+	WriteLook(L.ACTION_LOWSUN_TRY)
+	ns.Print(L.LOWSUN_TRIAL:format(TRIAL_SECONDS))
+	local mine = trialToken
+	ns.After(1, function()
+		TrialTick(mine)
+	end)
+	Refresh()
+	return true
+end
+
+function P.SetSunShadows(value)
+	local db = ns.db
+	if not db or not P.IsSunShadows(value) or Busy() then
+		return
+	end
+	if value == P.SunShadows() then
+		Refresh()
+		return value
+	end
+	if trial and trial.kind == "lowsun" then
+		trial.left = TRIAL_SECONDS
+	else
+		PushUndo(L.UNDO_SUN_SHADOWS:format(P.SunShadowsName(value)))
+	end
+	db.lowSunShadows = value ~= SUN_SHADOWS_DEFAULT and value or nil
+	ns.Print(L.SUN_SHADOWS_SET:format(P.SunShadowsName(value)))
+	if value ~= "off" then
+		for _, line in ipairs(P.SunShadowNotes()) do
+			ns.Detail(line.text)
+		end
+	end
+	if P.LowSunInForce() then
+		WriteLook(L.ACTION_LOWSUN, nil, L.COMBAT_LOOK_LATER)
+	end
+	Refresh()
+	return value
+end
+
+function P.SetSunWindow(id, from, to, live)
+	local db, Auto = ns.db, ns.Auto
+	if not db or not Auto or not Auto.IsWindow(id) or Busy() then
+		return false
+	end
+	local oldFrom, oldTo = Auto.Window(id)
+	from, to = from or oldFrom, to or oldTo
+	if not Auto.ValidWindow(from, to) then
+		ns.Print(L.LOWSUN_WINDOW_BAD)
+		return false
+	end
+	if from == oldFrom and to == oldTo then
+		Refresh()
+		return true
+	end
+	if live and ns.State and ns.State.Touch then
+		ns.State.Touch(L.UNDO_SUN_WINDOW)
+	else
+		PushUndo(L.UNDO_SUN_WINDOW)
+	end
+	Auto.SetWindow(id, from, to)
+	if not live then
+		ns.Print(L.LOWSUN_WINDOW_SET:format(P.SunWindowName(id), Auto.ClockText(from), Auto.ClockText(to)))
+		if from == to then
+			ns.Detail(L.LOWSUN_WINDOW_EMPTY)
+		elseif db.lowSunAuto == true then
+			ns.Detail(L.LOWSUN_ON_NOW:format(P.SunNowText()))
+		end
+	end
+	Auto.CheckPeriod()
+	Refresh()
+	return true
+end
+
+function P.RecoverLowSun()
+	local db = ns.db
+	if not db or db.lowSunAuto ~= true or db.appliedPeriod == "lowsun" or P.Period() == "lowsun" then
+		return false
+	end
+	if not P.LOOKS[P.Style("lowsun")] and not CleanLook(db.customLowSun) then
+		return false
+	end
+	local now, sun, normal = CurrentPicture(), P.LookValues("lowsun"), P.LookValues(P.Period())
+	if not now then
+		return false
+	end
+	local function Same(a, b)
+		for _, name in ipairs(LOOK_KEYS) do
+			if not Cvar.Equal(a[name], b[name]) then
+				return false
+			end
+		end
+		return true
+	end
+	if Same(now, sun) and not Same(sun, normal) then
+		db.appliedPeriod = "lowsun"
+		return true
+	end
+	return false
+end
+
 function P.ApplyPeriod()
 	return WriteLook(L.ACTION_NIGHT, function(summary, period)
-		if summary.changed > 0 then
-			ns.Print(L.PERIOD_CHANGED:format(P.PeriodName(period), P.LookName(P.Style(period))))
+		if summary.changed == 0 then
+			return
+		end
+		local look = P.LookName(P.Style(period))
+		if period == "lowsun" then
+			local window = ns.Auto.LowSunInfo().window
+			ns.Print(L.PERIOD_CHANGED_LOWSUN:format(window and P.SunWindowName(window) or P.PeriodName(period), look))
+		else
+			ns.Print(L.PERIOD_CHANGED:format(P.PeriodName(period), look))
 		end
 	end)
 end
@@ -431,11 +891,16 @@ end
 local function EditCustom(name, value)
 	local db = ns.db
 	P.AdoptLook()
-	if trial then
+	if trial and trial.kind == "lowsun" then
+		trial.left = TRIAL_SECONDS
+	elseif trial then
 		P.KeepLook()
 	end
+	FollowLowSun()
 	local period = P.Period()
-	local look = (not ns.InCombat() and CurrentPicture()) or P.LookValues(period)
+	local applied = db.appliedPeriod or "day"
+	local stale = applied ~= period and (applied == "lowsun" or period == "lowsun")
+	local look = (not stale and not ns.InCombat() and CurrentPicture()) or P.LookValues(period)
 	look[name] = value
 	db["custom" .. SLOT[period]] = CleanLook(look)
 	db["look" .. SLOT[period]] = "custom"
@@ -492,9 +957,10 @@ function P.NeutralImage()
 		ns.Guard(function()
 			db.sharpness = SHARPNESS_DEFAULT
 			DropSharpnessOverride()
+			FollowLowSun()
 			local period = P.Period()
 			db["look" .. SLOT[period]] = "neutral"
-			db.appliedPeriod = period
+			ClaimPeriod(period)
 			local summary = ns.ApplyChanges({
 				{ "Brightness", P.NEUTRAL.Brightness }, { "Contrast", P.NEUTRAL.Contrast },
 				{ "Gamma", P.NEUTRAL.Gamma }, { "ResampleSharpness", SHARPNESS_DEFAULT },
@@ -594,6 +1060,9 @@ function P.LiveValue(key)
 	if not def then
 		return nil
 	end
+	if key == "bloom" and ns.db and P.Period() == "lowsun" then
+		return P.LowSunBloom()
+	end
 	local value = LiveNumber(key, ns.db and ns.db[key])
 	if value == nil then
 		value = tonumber(Cvar.Read(def.cvar))
@@ -612,8 +1081,18 @@ function P.SetLive(key, value)
 	end
 	value = math.max(def.min, math.min(def.max, value))
 	value = math.floor(value * 10 + 0.5) / 10
+	local slot = key
+	if key == "bloom" then
+		if trial and trial.kind == "lowsun" then
+			trial.left = TRIAL_SECONDS
+		end
+		FollowLowSun()
+		if P.Period() == "lowsun" then
+			slot = "lowSunBloom"
+		end
+	end
 	Remember({ def.cvar })
-	ns.db[key] = value
+	ns.db[slot] = value
 	local pending = "pref:" .. key
 	local notice = not ns.IsPending(pending) and L.COMBAT_PICTURE or nil
 	return ns.WhenSafe(pending, function()
@@ -799,26 +1278,59 @@ local function CopyMap(map)
 end
 
 function P.SettledPicture(values)
-	if not trial then
+	local sun = P.LowSunInForce()
+	if not trial and not sun then
 		return values
 	end
 	local out = {}
 	for name, value in pairs(type(values) == "table" and values or {}) do
 		out[name] = value
 	end
-	local look = P.LookValues(P.Period())
+	local look = P.LookValues(sun and P.NormalPeriod() or P.Period())
 	for _, name in ipairs(LOOK_KEYS) do
 		if out[name] ~= nil then
 			out[name] = Cvar.Text(look[name])
 		end
 	end
+	if sun then
+		local bloom = NormalBloom()
+		if out.bloomUserMult ~= nil and bloom ~= nil then
+			out.bloomUserMult = Cvar.Text(bloom)
+		end
+		local db = ns.db
+		if out.shadowMode ~= nil and db.active and P.SunShadowMode(db.active) then
+			out.shadowMode = Cvar.Text((P.ShadowBase()))
+		end
+	end
 	return out
+end
+
+local function LowSunState()
+	local db = ns.db or {}
+	local bloom = tonumber(db.lowSunBloom)
+	local state = {
+		auto = db.lowSunAuto == true or nil,
+		look = P.IsLook(db.lookLowSun) and db.lookLowSun ~= LOWSUN_LOOK_DEFAULT and db.lookLowSun or nil,
+		custom = CleanLook(db.customLowSun),
+		bloom = bloom and bloom >= 0 and bloom <= 1 and P.LowSunBloom() or nil,
+		shadows = P.SunShadows() ~= SUN_SHADOWS_DEFAULT and P.SunShadows() or nil,
+		windows = ns.Auto and ns.Auto.CleanWindows and ns.Auto.CleanWindows(db.lowSunWindows) or nil,
+	}
+	if next(state) == nil then
+		return nil
+	end
+	return state
 end
 
 function P.ImageState()
 	local db = ns.db or {}
+	local period = P.Period()
+	if period == "lowsun" then
+		period = P.NormalPeriod()
+	end
 	return {
-		period = P.Period(),
+		period = period,
+		lowSun = LowSunState(),
 		lookDay = P.Style("day"),
 		lookNight = P.Style("night"),
 		customDay = CleanLook(db.customDay),
@@ -859,6 +1371,14 @@ function P.RestoreImageState(image, cvars)
 	db.resample = (image.resample == 1 or image.resample == 2) and image.resample or nil
 	db.weather = WEATHER_KEYS[image.weather] and image.weather or nil
 	db.weatherBase = db.weather ~= nil and CopyMap(image.weatherBase) or nil
+	local sun = type(image.lowSun) == "table" and image.lowSun or {}
+	local bloom = tonumber(sun.bloom)
+	db.lowSunAuto = sun.auto == true or nil
+	db.lookLowSun = P.IsLook(sun.look) and sun.look ~= LOWSUN_LOOK_DEFAULT and sun.look or nil
+	db.customLowSun = CleanLook(sun.custom)
+	db.lowSunBloom = bloom and bloom >= 0 and bloom <= 1 and bloom or nil
+	db.lowSunShadows = P.IsSunShadows(sun.shadows) and sun.shadows ~= SUN_SHADOWS_DEFAULT and sun.shadows or nil
+	db.lowSunWindows = ns.Auto and ns.Auto.CleanWindows and ns.Auto.CleanWindows(sun.windows) or nil
 	if ns.Auto and ns.Auto.PeriodWatch then
 		ns.Auto.PeriodWatch()
 	end
@@ -866,24 +1386,36 @@ function P.RestoreImageState(image, cvars)
 end
 
 function P.PrefValues(values, id, image)
+	local db = ns.db
 	local out = {}
 	for name, value in pairs(type(values) == "table" and values or {}) do
 		out[name] = value
 	end
+	local period = P.Period()
+	if period == "lowsun" then
+		db.appliedPeriod = period
+	elseif db.appliedPeriod == "lowsun" then
+		db.appliedPeriod = period
+	end
 	for _, change in ipairs((P.Build(id))) do
-		if change.pref and P.MaskedBy(change[1]) == nil then
+		if change.pref and (change.period or P.MaskedBy(change[1]) == nil) then
 			out[change[1]] = Cvar.Text(change[2])
 		end
 	end
-	if type(image) == "table" then
-		local period = P.Period()
+	if period == "lowsun" then
+		Remember({ "bloomUserMult" })
+		local look = P.LookValues(period)
+		for _, name in ipairs(LOOK_KEYS) do
+			out[name] = Cvar.Text(look[name])
+		end
+	elseif type(image) == "table" then
 		if P.IsPeriod(image.period) and image.period ~= period then
 			local look = P.LookValues(period)
 			for _, name in ipairs(LOOK_KEYS) do
 				out[name] = Cvar.Text(look[name])
 			end
 		end
-		ns.db.appliedPeriod = period
+		db.appliedPeriod = period
 	end
 	return out
 end
@@ -905,7 +1437,7 @@ function P.ExtraValues(values, hasImage)
 end
 
 local IMAGE_STATE_KEYS = { "lookDay", "lookNight", "customDay", "customNight", "nightAuto", "bloom",
-	"camera", "alwaysSharpen", "noGrey", "antialias", "resample", "weather" }
+	"camera", "alwaysSharpen", "noGrey", "antialias", "resample", "weather", "lowSun" }
 
 function P.SameImageState(a, b)
 	if type(a) ~= "table" or type(b) ~= "table" then
@@ -917,7 +1449,15 @@ function P.SameImageState(a, b)
 				return false
 			end
 			for key, value in pairs(x) do
-				if not Cvar.Equal(value, y[key]) then
+				if type(value) == "table" or type(y[key]) == "table" then
+					if not Same(value, y[key]) then
+						return false
+					end
+				elseif type(value) == "boolean" or type(y[key]) == "boolean" then
+					if value ~= y[key] then
+						return false
+					end
+				elseif not Cvar.Equal(value, y[key]) then
 					return false
 				end
 			end

@@ -203,9 +203,10 @@ scenario("panel: Image tab, sub-pages Light and Effects and their controls", fun
 	eq("opening the panel writes nothing", w.totalWrites(), 0)
 	eq("sizes declared", ("%d/%d/%d/%d"):format(Panel.IMAGE_LAYOUT.width, Panel.IMAGE_LAYOUT.height, Panel.IMAGE_LAYOUT.subTop,
 		Panel.IMAGE_LAYOUT.subHeight), "508/466/-32/434")
-	check("two containers", ui.pages.light ~= nil and ui.pages.effects ~= nil and ui.pages.light ~= ui.pages.effects)
-	eq("Light | Effects selector, by id", #ui.subChoice.buttons .. ui.subChoice.buttons[1].value .. ui.subChoice.buttons[2].value,
-		"2lighteffects")
+	check("three containers", ui.pages.light ~= nil and ui.pages.effects ~= nil and ui.pages.lowsun ~= nil
+		and ui.pages.light ~= ui.pages.effects and ui.pages.effects ~= ui.pages.lowsun)
+	eq("Light | Effects | Low sun selector, by id", #ui.subChoice.buttons .. ui.subChoice.buttons[1].value
+		.. ui.subChoice.buttons[2].value .. ui.subChoice.buttons[3].value, "3lighteffectslowsun")
 
 	eq("default: Light", Panel.ImageSub(), "light")
 	check("Light shown, Effects hidden", ui.pages.light:IsShown() and not ui.pages.effects:IsShown())
@@ -216,16 +217,21 @@ scenario("panel: Image tab, sub-pages Light and Effects and their controls", fun
 	eq("button marked", tostring(ui.subChoice.buttons[1].selected) .. tostring(ui.subChoice.buttons[2].selected), "falsetrue")
 	w.click(ui.subChoice.buttons[1])
 	check("back to Light", ui.pages.light:IsShown() and not ui.pages.effects:IsShown())
+	w.click(ui.subChoice.buttons[3])
+	eq("click on Low sun", Panel.ImageSub() .. "/" .. db.panel.imageSub, "lowsun/lowsun")
+	check("Low sun shown, the others hidden", ui.pages.lowsun:IsShown() and not ui.pages.light:IsShown()
+		and not ui.pages.effects:IsShown())
+	w.click(ui.subChoice.buttons[1])
 	Panel.SelectImageSub("nothing")
 	eq("an unknown sub-page changes nothing", Panel.ImageSub(), "light")
 	eq("changing sub-page writes nothing", w.totalWrites(), 0)
 
-	local perPage, lowest = { light = 0, effects = 0 }, 0
+	local perPage, lowest = { light = 0, effects = 0, lowsun = 0 }, 0
 	for _, object in ipairs(w.frames) do
 		if object ~= page and inside(page, object) then
 			local x, y, _, height = rectOf(object, page)
 			if x then
-				if object ~= ui.pages.light and object ~= ui.pages.effects then
+				if object ~= ui.pages.light and object ~= ui.pages.effects and object ~= ui.pages.lowsun then
 					lowest = math.max(lowest, -y + height)
 				end
 				for name, container in pairs(ui.pages) do
@@ -240,6 +246,7 @@ scenario("panel: Image tab, sub-pages Light and Effects and their controls", fun
 	check("pieces measured", measured >= 100, measured)
 	check("pieces measured on Light", perPage.light >= 50, perPage.light)
 	check("pieces measured on Effects", perPage.effects >= 40, perPage.effects)
+	check("pieces measured on Low sun", perPage.lowsun >= 30, perPage.lowsun)
 	check("no piece outside the page", #outside == 0, table.concat(outside, "; "))
 	for name, container in pairs(ui.pages) do
 		local x, y, width, height = rectOf(container, page)

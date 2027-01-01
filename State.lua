@@ -209,6 +209,8 @@ function State.ApplyCapture(capture, opts)
 			if db.active then
 				values = P.FogValues(values)
 				values = P.PrefValues(values, db.active, image)
+			else
+				P.SettlePeriod()
 			end
 			local summary = P.WriteValues(values, action)
 			local layer = P.ApplyOverrides(false, action)

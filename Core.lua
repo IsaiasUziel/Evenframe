@@ -672,12 +672,12 @@ local function Sanitize(db)
 	local cleanLook = P and P.CleanLook or function()
 		return nil
 	end
-	for _, key in ipairs({ "lookDay", "lookNight" }) do
+	for _, key in ipairs({ "lookDay", "lookNight", "lookLowSun" }) do
 		if db[key] ~= nil and not isLook(db[key]) then
 			db[key] = nil
 		end
 	end
-	for _, key in ipairs({ "customDay", "customNight" }) do
+	for _, key in ipairs({ "customDay", "customNight", "customLowSun" }) do
 		if db[key] ~= nil then
 			db[key] = cleanLook(db[key])
 		end
@@ -685,7 +685,19 @@ local function Sanitize(db)
 	if type(db.nightAuto) ~= "boolean" then
 		db.nightAuto = false
 	end
-	if not OneOf(db.appliedPeriod, "day", "night") then
+	if db.lowSunAuto ~= true then
+		db.lowSunAuto = nil
+	end
+	if db.lowSunBloom ~= nil and (type(db.lowSunBloom) ~= "number" or db.lowSunBloom < 0 or db.lowSunBloom > 1) then
+		db.lowSunBloom = nil
+	end
+	if db.lowSunShadows ~= nil and not (P and P.IsSunShadows and P.IsSunShadows(db.lowSunShadows)) then
+		db.lowSunShadows = nil
+	end
+	if db.lowSunWindows ~= nil then
+		db.lowSunWindows = ns.Auto and ns.Auto.CleanWindows and ns.Auto.CleanWindows(db.lowSunWindows) or nil
+	end
+	if not OneOf(db.appliedPeriod, "day", "night", "lowsun") then
 		db.appliedPeriod = nil
 	end
 	if db.lookTrial ~= true then

@@ -197,8 +197,9 @@ local DECLARED = {
 	tiers = "alto bajo ligero medio",
 	looks = "neutro noche personal sol solbajo vivo",
 	commands = "ayuda banda bandas comparar configurar deshacer dinamico estilo estilos guardar historial idioma imagen "
-		.. "laboratorio medir memoria minimapa niebla nivel noche parar perfil restaurar tope",
-	words = "activar apagar completa desactivar minima parar quitar si",
+		.. "laboratorio medir memoria minimapa niebla nivel noche parar perfil restaurar solbajo tope",
+	words = "activar amanecer apagar atardecer basica basicas completa completas conservar desactivar estado minima "
+		.. "parar probar quitar si sombras volver",
 	languages = "castellano espanol español ingles",
 }
 

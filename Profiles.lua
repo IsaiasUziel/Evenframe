@@ -655,8 +655,8 @@ function P.CapsTextAt(hz)
 	return table.concat(parts, ", ")
 end
 
-local function Add(list, name, value, pref)
-	list[#list + 1] = { name, value, pref = pref or nil }
+local function Add(list, name, value, pref, period)
+	list[#list + 1] = { name, value, pref = pref or nil, period = period or nil }
 end
 
 local function Fit(name, value)
@@ -720,8 +720,12 @@ function P.Build(id)
 		Control("raidGraphicsProjectedTextures", 1)
 	end
 
+	local sun = P.SunShadowMode and P.SunShadowMode(id) or nil
+	if sun and not tier.flatShadows then
+		Add(list, "shadowMode", sun, true, true)
+	end
 	if tier.flatShadows then
-		Add(list, "shadowMode", 0)
+		Add(list, "shadowMode", sun or 0, sun ~= nil, sun ~= nil)
 		Add(list, "shadowSoft", 0)
 		if raid then
 			if Cvar.Has("RAIDshadowMode") then
@@ -754,7 +758,7 @@ function P.Build(id)
 	local always = P.AlwaysSharpen()
 	Add(list, "ResampleAlwaysSharpen", always and 1 or 0, always)
 	Add(list, "ResampleSharpness", P.Sharpness())
-	local bloom, weather, camera = P.Bloom(), P.Weather(), P.Camera()
+	local bloom, weather, camera = P.BloomInForce(), P.Weather(), P.Camera()
 	if bloom ~= nil and Cvar.Has("bloomUserMult") then
 		Add(list, "bloomUserMult", bloom, true)
 	end
@@ -830,7 +834,7 @@ local function LayerOverrides(changes, updateBase)
 		byLower[name:lower()] = name
 	end
 	for _, change in ipairs(changes) do
-		local name = byLower[change[1]:lower()]
+		local name = not change.period and byLower[change[1]:lower()] or nil
 		if name then
 			if updateBase then
 				db.overrideBase[name] = Cvar.Text(change[2])
@@ -859,7 +863,7 @@ function P.Apply(id, opts)
 		LayerOverrides(changes, not opts.bench)
 		local action = opts.bench and L.ACTION_COMPARE:format(P.Name(id)) or P.Name(id)
 		local summary = ns.ApplyChanges(changes, nil, action)
-		local layer = P.ApplyOverrides(not opts.bench, action)
+		local layer = P.ApplyOverrides(not opts.bench, action, id)
 		summary.changed = summary.changed + layer.changed
 		summary.failed = summary.failed + layer.failed
 		if not opts.bench then
@@ -983,8 +987,9 @@ function P.Restore()
 		ns.Guard(function()
 			local values = P.FillBackup(db.backup)
 			local summary = P.WriteValues(values, L.UNDO_RESTORE)
-			P.AdoptLookFrom(values)
 			db.base, db.active = nil, nil
+			P.AdoptLookFrom(values)
+			P.SettlePeriod()
 			if ns.Auto and ns.Auto.ClearOverride then
 				ns.Auto.ClearOverride()
 			end
@@ -1463,21 +1468,37 @@ function P.OverridesText()
 	return #parts > 0 and table.concat(parts, ", ") or L.OVERRIDES_NONE
 end
 
-function P.ApplyOverrides(updateBase, action)
+function P.ShadowBase()
+	local saving = tonumber(Lookup(ns.db and ns.db.overrides, "shadowMode"))
+	if saving then
+		return saving, true
+	end
+	if TIER[P.Tier()].flatShadows then
+		return 0, false
+	end
+	return nil
+end
+
+function P.ApplyOverrides(updateBase, action, id)
 	local db = ns.db
 	if not db or type(db.overrides) ~= "table" or next(db.overrides) == nil then
 		return { changed = 0, same = 0, failed = 0 }
 	end
+	local sun = P.SunShadowMode and P.SunShadowMode(id or db.active) or nil
 	local changes = {}
 	for _, name in ipairs(OverrideNames()) do
 		local value = db.overrides[name]
-		if updateBase then
-			local current = Cvar.Read(name)
-			if current ~= nil and not Cvar.Equal(current, value) then
-				db.overrideBase[name] = tostring(current)
+		if sun and name:lower() == "shadowmode" then
+			changes[#changes + 1] = { name, sun }
+		else
+			if updateBase then
+				local current = Cvar.Read(name)
+				if current ~= nil and not Cvar.Equal(current, value) then
+					db.overrideBase[name] = tostring(current)
+				end
 			end
+			changes[#changes + 1] = { name, value }
 		end
-		changes[#changes + 1] = { name, value }
 	end
 	return ns.ApplyChanges(changes, nil, action or L.ACTION_LAB_SAVINGS)
 end
@@ -1505,6 +1526,9 @@ function P.SetOverrides(selected, managed)
 				if not Cvar.Forbidden(name) and (not ns.Lab or ns.Lab.IsCandidate(name)) then
 					if db.overrides[name] == nil then
 						local current = Cvar.Read(name)
+						if name:lower() == "shadowmode" and P.SunShadowMode(db.active) ~= nil then
+							current = (P.ShadowBase())
+						end
 						if current ~= nil then
 							db.overrideBase[name] = tostring(current)
 						end
