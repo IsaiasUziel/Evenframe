@@ -19,7 +19,7 @@ It is written for the `_forever_` client (interface 16001).
   computer. A short measurement recommends one.
 - **Even FPS caps**: every cap is your refresh rate divided by a whole number (at 144 Hz:
   144, 72, 48, 36...), so each frame stays on screen for the same number of refreshes.
-- **Image**: brightness, contrast and gamma looks, an automatic night look, fog, bloom,
+- **Image**: brightness, contrast and gamma looks, automatic night and low-sun looks, fog, bloom,
   sharpening, antialiasing and a few effects the game's own menu does not show.
 - **Measure**: an FPS measurement with averages, 1% lows and stutter, and a comparison of
   the profiles that tells you what is limiting your frame rate.
@@ -89,7 +89,7 @@ Performance profile draw at a reduced scale.
 
 ## Image
 
-The Image tab has two pages.
+The Image tab has three pages.
 
 **Light**: brightness, contrast and gamma, with ready-made looks (Neutral, Vivid, Night,
 Low sun) and your own Custom values. A look is applied on trial: keep it within 15 seconds
@@ -99,6 +99,15 @@ the game and back in the morning, and each period remembers its own values.
 **Effects**: fog (full or minimal), bloom, sharpening, antialiasing, resampling, rain and
 snow, camera distance and the grey filter on death. Evenframe leaves each of these alone
 until you change it.
+
+**Low sun**: *Automatic low sun*, off by default. At dawn and dusk, with the sun low,
+sunlit fog can turn the screen white. Inside two windows of game time (05:00-08:00 and
+17:00-20:00 until you move them) Evenframe uses an image of its own: the Low sun look, less
+bloom and, if you want, sun shadows. Outside the windows your normal image comes back
+exactly as it was. It works outdoors only, and what you adjust inside a window stays for low
+sun. The sun shadows cost frame rate; `/ef measure` with and without them tells you how
+much. *Try now* shows the whole mode at once, whatever the hour, with the same
+keep-or-go-back countdown.
 
 ## Measure
 
@@ -132,6 +141,9 @@ too.
 | `/ef cap <n>`, `auto` | FPS cap of the current profile |
 | `/ef look <name>` | Image look: `custom`, `neutral`, `vivid`, `night`, `lowsun` |
 | `/ef night` | Automatic night look |
+| `/ef lowsun`, `on`, `off`, `try`, `status` | Automatic low sun |
+| `/ef lowsun shadows off`, `basic`, `full` | Sun shadows while the sun is low |
+| `/ef lowsun dawn HH:MM HH:MM`, `dusk HH:MM HH:MM` | The two low-sun windows, in game time |
 | `/ef fog minimal`, `full` | Fog |
 | `/ef image` | Neutral image values |
 | `/ef measure [seconds]`, `compare`, `stop`, `history` | Measurements |
