@@ -140,7 +140,7 @@ scenario("fog: minimal is 0 in the four profiles and in raids, and outlives ever
 	from = #w.log + 1
 	H.run(w, "fog thick")
 	eq("odd argument: no change", db.fog, "minimal")
-	check("odd argument: explains the usage", w.logHas("Use /ef fog", from))
+	check("odd argument: explains the usage", w.logHas("Use /evf fog", from))
 
 	local steps = State.UndoCount()
 	w.raw(GCE, "1")
@@ -157,7 +157,7 @@ scenario("fog: minimal is 0 in the four profiles and in raids, and outlives ever
 
 	from = #w.log + 1
 	H.run(w, "help")
-	check("help: /ef fog", w.logHas("/ef fog", from))
+	check("help: /evf fog", w.logHas("/evf fog", from))
 	from = #w.log + 1
 	H.run(w, "diag")
 	check("diagnosis: the preference", w.logHas("Fog: minimal", from))

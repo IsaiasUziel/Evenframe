@@ -3,6 +3,12 @@ local ROOT = HERE .. "/../"
 local LUA = arg[-1] or "luajit"
 
 local MUTATIONS = {
+	{ "the /ef of another addon is taken over", "UI.lua", { "command" },
+		"\tif not sharedTaken then\n\t\tSLASH_EVENFRAMESHARED1", "\tif true then\n\t\tSLASH_EVENFRAMESHARED1" },
+	{ "the notice about /ef comes back at every login", "UI.lua", { "command" },
+		"\t\tdb.sharedCommandWarned = true\n", "" },
+	{ "the measurements table runs into the next title", "Panel/Measure.lua", { "panel" },
+		"ROW_HEIGHT = 8, 15", "ROW_HEIGHT = 8, 16" },
 	{ "the comparison tolerance is a hundred times wider", "Core.lua", { "cvar" },
 		"local TOLERANCE = 0.0001", "local TOLERANCE = 0.01" },
 	{ "vsync is no longer a protected setting", "Core.lua", { "cvar" },

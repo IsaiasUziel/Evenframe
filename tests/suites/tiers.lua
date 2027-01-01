@@ -143,9 +143,9 @@ scenario("tiers: switching, undo and saved setups", function()
 	local undo = H.undoCount(w)
 	local from = #w.log + 1
 	w.slash("tier")
-	check("/ef tier alone says the tier", w.logHas("Quality tier: ", from) and w.logHas("Light", from))
+	check("/evf tier alone says the tier", w.logHas("Quality tier: ", from) and w.logHas("Light", from))
 	w.slash("tier enormous")
-	check("unknown tier: usage", w.logHas("Choose: /ef tier light | medium | high", from))
+	check("unknown tier: usage", w.logHas("Choose: /evf tier light | medium | high", from))
 	eq("unknown tier: nothing changes", P.Tier() .. H.undoCount(w), "light" .. undo)
 
 	H.run(w, "tier medium")

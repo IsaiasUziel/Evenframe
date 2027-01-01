@@ -173,14 +173,14 @@ scenario("bench: the Lab ticks the savings the fixed limit ticked from 40 ms per
 	w.finalChecks()
 end)
 
-scenario("bench: /ef measure", function()
+scenario("bench: /evf measure", function()
 	local w = H.Installed({})
 	local ns = w.ns
 	local Bench, db = ns.Bench, ns.db
 	eq("no history at first", #db.history, 0)
 	local from = #w.log + 1
 	H.run(w, "history")
-	check("empty history says how to measure", w.logHas("No measurements yet. Use /ef measure.", from))
+	check("empty history says how to measure", w.logHas("No measurements yet. Use /evf measure.", from))
 
 	w.resetWrites()
 	from = #w.log + 1
@@ -218,7 +218,7 @@ scenario("bench: /ef measure", function()
 	eq("a stopped measurement leaves no entry", #db.history, 1)
 	from = #w.log + 1
 	w.slash("measure soon")
-	check("not a number: usage", w.logHas("Usage: /ef measure [seconds] (5 to 120).", from) and not Bench.IsRunning())
+	check("not a number: usage", w.logHas("Usage: /evf measure [seconds] (5 to 120).", from) and not Bench.IsRunning())
 	from = #w.log + 1
 	H.run(w, "stop")
 	check("nothing to stop", w.logHas("No measurement is running.", from))
@@ -591,7 +591,7 @@ scenario("bench: the Lab at the refresh rate, moving, in combat and repeating", 
 	w.slash("measure")
 	check("no measurement meanwhile", w.logHas("The Lab is measuring.", from) and w.logCount("Measuring for", from) == 0)
 	H.run(w, "lab stop")
-	check("/ef lab stop", not Lab.IsRunning() and w.logHas("Lab cancelled (you stopped it).", from))
+	check("/evf lab stop", not Lab.IsRunning() and w.logHas("Lab cancelled (you stopped it).", from))
 	from = #w.log + 1
 	H.run(w, "lab stop")
 	check("nothing to stop", w.logHas("The Lab is not running.", from))
@@ -693,7 +693,7 @@ scenario("bench: the Measure tab", function()
 	w.click(ui.fps, false)
 	check("counter off", not Bench.OverlayShown())
 	H.run(w, "fps")
-	check("/ef fps toggles it", Bench.OverlayShown())
+	check("/evf fps toggles it", Bench.OverlayShown())
 	H.run(w, "fps")
 	local from = #w.log + 1
 	w.click(ui.memory)

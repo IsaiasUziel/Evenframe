@@ -917,13 +917,59 @@ function UI.Command(message)
 	UI.Refresh()
 end
 
-SLASH_EVENFRAME1 = "/ef"
-SLASH_EVENFRAME2 = "/evenframe"
-SlashCmdList["EVENFRAME"] = function(message)
+local function RunCommand(message)
 	ns.Guard(UI.Command, message)
 end
 
+SLASH_EVENFRAME1 = "/evf"
+SLASH_EVENFRAME2 = "/evenframe"
+SlashCmdList["EVENFRAME"] = RunCommand
+
+local SHARED_COMMAND = "/ef"
+local sharedTaken = false
+
+local function SharedCommandTaken()
+	local wanted = SHARED_COMMAND:upper()
+	if type(hash_SlashCmdList) == "table" and hash_SlashCmdList[wanted] ~= nil then
+		return true
+	end
+	for key in pairs(SlashCmdList) do
+		local index = 1
+		local command = _G["SLASH_" .. key .. index]
+		while type(command) == "string" do
+			if command:upper() == wanted then
+				return true
+			end
+			index = index + 1
+			command = _G["SLASH_" .. key .. index]
+		end
+	end
+	return false
+end
+
+local function ClaimSharedCommand()
+	sharedTaken = SharedCommandTaken()
+	if not sharedTaken then
+		SLASH_EVENFRAMESHARED1 = SHARED_COMMAND
+		SlashCmdList["EVENFRAMESHARED"] = RunCommand
+	end
+end
+
+local function WarnSharedCommand()
+	local db = ns.db
+	if not db then
+		return
+	end
+	if not sharedTaken then
+		db.sharedCommandWarned = nil
+	elseif db.sharedCommandWarned ~= true then
+		db.sharedCommandWarned = true
+		ns.Print(L.COMMAND_TAKEN_NOTICE)
+	end
+end
+
 ns.Listen("PLAYER_LOGIN", function()
+	ClaimSharedCommand()
 	UI.UpdateMinimap()
 	RegisterOptions()
 end)
@@ -939,5 +985,6 @@ ns.Listen("PLAYER_ENTERING_WORLD", function()
 			ns.Setup.Offer()
 		end
 		ns.WarnOtherAddon()
+		WarnSharedCommand()
 	end)
 end)

@@ -53,7 +53,7 @@ until you accept. The setup window then:
 
 "Skip and choose by hand" leaves everything untouched and lets you pick a profile and a
 tier in the panel. Run the setup again at any time from the Options tab or with
-`/ef setup`; that is also how to adapt Evenframe to a different computer or screen.
+`/evf setup`; that is also how to adapt Evenframe to a different computer or screen.
 
 ## Profiles and tiers
 
@@ -89,7 +89,7 @@ because the screen has many pixels. Only a first setup that measured under 30 fp
 Performance profile draw at a reduced scale.
 
 Medium and High have only been tested against a simulated client so far, not on a range of
-real computers. If one of them does not suit yours, go back with `/ef undo`.
+real computers. If one of them does not suit yours, go back with `/evf undo`.
 
 ## Image
 
@@ -112,17 +112,17 @@ fog can turn the screen white. Inside two windows of game time (05:00-08:00 and 
 until you move them) Evenframe uses an image of its own: the Low sun look, less bloom (never
 more than your normal one) and, if you want, sun shadows, which start off. Outside the
 windows your normal image comes back exactly as it was. It works outdoors only, and what you
-adjust inside a window stays for low sun. The sun shadows cost frame rate; `/ef measure`
+adjust inside a window stays for low sun. The sun shadows cost frame rate; `/evf measure`
 with and without them tells you how much. *Try now* shows the whole mode at once, whatever
 the hour, with the same keep-or-go-back countdown.
 
 ## Measure
 
-`/ef measure` records 20 seconds (5 to 120) and reports the average, the 1% low and the
-share of stuttering frames. `/ef compare` runs every profile in turn and explains the
+`/evf measure` records 20 seconds (5 to 120) and reports the average, the 1% low and the
+share of stuttering frames. `/evf compare` runs every profile in turn and explains the
 result: the frame rate reaches your refresh rate or a cap, the processor is the limit, the
 number of pixels is the limit, or the runs were too uneven to tell. The last measurements
-are kept in `/ef history`.
+are kept in `/evf history`.
 
 ## Lab
 
@@ -134,38 +134,38 @@ the panel and can be undone.
 
 ## Commands
 
-`/ef` opens the panel; `/evenframe` is the same command. Everything below is in the panel
-too.
+`/evf` opens the panel; `/evenframe` is the same command, and so is `/ef` when no other addon
+uses it. Everything below is in the panel too.
 
 | Command | What it does |
 | --- | --- |
-| `/ef sharp`, `balanced`, `performance`, `city` | Applies a profile |
-| `/ef tier light`, `medium`, `high` | Quality tier; with no name it shows the current one |
-| `/ef raid on`, `off` | City values in raids and battlegrounds (always on for Light) |
-| `/ef setup` | Runs the first setup again |
-| `/ef auto` | Automatic City in capitals |
-| `/ef hz <n>` | Refresh rate of your screen; recomputes the caps |
-| `/ef cap <n>`, `auto` | FPS cap of the current profile |
-| `/ef look <name>` | Image look: `custom`, `neutral`, `vivid`, `night`, `lowsun` |
-| `/ef night` | Automatic night look |
-| `/ef lowsun`, `on`, `off`, `try`, `status` | Automatic low sun |
-| `/ef lowsun shadows off`, `basic`, `full` | Sun shadows while the sun is low |
-| `/ef lowsun dawn HH:MM HH:MM`, `dusk HH:MM HH:MM` | The two low-sun windows, in game time |
-| `/ef fog minimal`, `full` | Fog |
-| `/ef image` | Neutral image values |
-| `/ef measure [seconds]`, `compare`, `stop`, `history` | Measurements |
-| `/ef lab`, `lab stop` | The Lab |
-| `/ef undo` | Undoes the last change |
-| `/ef save [name]` | Saves the current setup |
-| `/ef restore` | Goes back to your original settings |
-| `/ef fps`, `minimap`, `memory`, `dynamic`, `diag` | Counter, minimap button, addon memory, dynamic scale, diagnosis |
-| `/ef lang en`, `es` | Language |
-| `/ef help` | The list in the game |
+| `/evf sharp`, `balanced`, `performance`, `city` | Applies a profile |
+| `/evf tier light`, `medium`, `high` | Quality tier; with no name it shows the current one |
+| `/evf raid on`, `off` | City values in raids and battlegrounds (always on for Light) |
+| `/evf setup` | Runs the first setup again |
+| `/evf auto` | Automatic City in capitals |
+| `/evf hz <n>` | Refresh rate of your screen; recomputes the caps |
+| `/evf cap <n>`, `auto` | FPS cap of the current profile |
+| `/evf look <name>` | Image look: `custom`, `neutral`, `vivid`, `night`, `lowsun` |
+| `/evf night` | Automatic night look |
+| `/evf lowsun`, `on`, `off`, `try`, `status` | Automatic low sun |
+| `/evf lowsun shadows off`, `basic`, `full` | Sun shadows while the sun is low |
+| `/evf lowsun dawn HH:MM HH:MM`, `dusk HH:MM HH:MM` | The two low-sun windows, in game time |
+| `/evf fog minimal`, `full` | Fog |
+| `/evf image` | Neutral image values |
+| `/evf measure [seconds]`, `compare`, `stop`, `history` | Measurements |
+| `/evf lab`, `lab stop` | The Lab |
+| `/evf undo` | Undoes the last change |
+| `/evf save [name]` | Saves the current setup |
+| `/evf restore` | Goes back to your original settings |
+| `/evf fps`, `minimap`, `memory`, `dynamic`, `diag` | Counter, minimap button, addon memory, dynamic scale, diagnosis |
+| `/evf lang en`, `es` | Language |
+| `/evf help` | The list in the game |
 
 ## Language
 
 Evenframe is in English by default on every client, whatever the language of the game.
-Spanish is included: choose it in the Options tab or with `/ef lang es`. Chat messages
+Spanish is included: choose it in the Options tab or with `/evf lang es`. Chat messages
 change at once and the panel after reloading the interface (there is a button for it). A
 text missing in Spanish is shown in English. The Spanish words for the commands work in
 both languages.
@@ -178,14 +178,14 @@ texts and register the new language the way `Locales/esES.lua` does.
 Some settings are never written, because changing them from an addon is risky or needs a
 restart of the game: vertical sync, the window mode, the graphics API, the HDR output and
 the game's overall quality presets. A few renderer options are written only if you ask for
-them with `/ef experimental`. In combat Evenframe waits and applies the change afterwards.
+them with `/evf experimental`. In combat Evenframe waits and applies the change afterwards.
 
 ## Uninstall
 
 Graphics settings are stored by the game, not by the addon, so they stay as they are after
 Evenframe is disabled or deleted. To get your own settings back:
 
-1. run `/ef restore` (or use the button in the Saved or Options tab) **first**;
+1. run `/evf restore` (or use the button in the Saved or Options tab) **first**;
 2. then disable or delete the `Evenframe` folder.
 
 ## Development

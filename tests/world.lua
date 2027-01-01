@@ -624,7 +624,10 @@ function World.New(opts)
 	end
 	UISpecialFrames, BackdropTemplateMixin = {}, nil
 	SlashCmdList = {}
-	_G["SLASH_" .. addon.slash .. "1"], _G["SLASH_" .. addon.slash .. "2"] = nil, nil
+	hash_SlashCmdList = nil
+	for _, name in ipairs({ addon.slash .. "1", addon.slash .. "2", addon.slash .. "SHARED1", "OTHERADDON1", "OTHERADDON2" }) do
+		_G["SLASH_" .. name] = nil
+	end
 	_G[addon.db] = nil
 
 	local ns = {}
@@ -692,6 +695,17 @@ function World.New(opts)
 	local saved = _G[addon.db]
 	w.backup0 = saved and World.deepcopy(saved.backup) or nil
 
+	function w.command(command)
+		for key, handler in pairs(SlashCmdList) do
+			local index = 1
+			while _G["SLASH_" .. key .. index] do
+				if _G["SLASH_" .. key .. index] == command then
+					return handler, key
+				end
+				index = index + 1
+			end
+		end
+	end
 	function w.slash(text)
 		SlashCmdList[addon.slash](text or "")
 	end

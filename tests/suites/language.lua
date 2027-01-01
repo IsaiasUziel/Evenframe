@@ -39,7 +39,7 @@ scenario("language: English by default, whatever the language of the game", func
 	end
 end)
 
-scenario("language: /ef lang", function()
+scenario("language: /evf lang", function()
 	local w = H.Installed({})
 	local ns = w.ns
 	local db = ns.db
@@ -47,10 +47,10 @@ scenario("language: /ef lang", function()
 
 	local from = #w.log + 1
 	H.run(w, "lang")
-	check("no argument: says the language and the choices", w.logHas("Language: English. Choose: /ef lang en | es", from))
+	check("no argument: says the language and the choices", w.logHas("Language: English. Choose: /evf lang en | es", from))
 	from = #w.log + 1
 	H.run(w, "lang klingon")
-	check("unknown language: the same usage line", w.logHas("Language: English. Choose: /ef lang en | es", from))
+	check("unknown language: the same usage line", w.logHas("Language: English. Choose: /evf lang en | es", from))
 	eq("and nothing changed", ns.Language() .. "/" .. db.lang, "en/en")
 	from = #w.log + 1
 	H.run(w, "lang en")
@@ -70,7 +70,7 @@ scenario("language: /ef lang", function()
 	check("already Spanish, said in Spanish", w.logHas("El idioma ya es Español.", from))
 	from = #w.log + 1
 	H.run(w, "lang")
-	check("usage in Spanish", w.logHas("Idioma: Español. Elegir: /ef lang en | es", from))
+	check("usage in Spanish", w.logHas("Idioma: Español. Elegir: /evf lang en | es", from))
 	from = #w.log + 1
 	H.run(w, "nothing-like-this")
 	check("unknown command, in Spanish", w.logHas('No conozco "nothing-like-this"', from))
@@ -218,14 +218,14 @@ scenario("language: the Spanish words work in both languages, and so do the Engl
 			{ "performance", "performance" }, { "p", "performance" }, { "perf", "performance" }, { "city", "city" },
 			{ "c", "city" }, { "profile sharp", "sharp" }, { "perfil r", "performance" }, { "profile ciudad", "city" } }) do
 			H.run(w, case[1])
-			eq(tag .. "/ef " .. case[1], db.active, case[2])
+			eq(tag .. "/evf " .. case[1], db.active, case[2])
 		end
 		H.run(w, "balanced")
 
 		for _, case in ipairs({ { "nivel alto", "high" }, { "nivel medio", "medium" }, { "nivel ligero", "light" },
 			{ "tier alto", "high" }, { "nivel bajo", "light" }, { "tier medium", "medium" }, { "nivel light", "light" } }) do
 			H.run(w, case[1])
-			eq(tag .. "/ef " .. case[1], P.Tier(), case[2])
+			eq(tag .. "/evf " .. case[1], P.Tier(), case[2])
 		end
 		H.run(w, "tier medium")
 		H.run(w, "banda on")
@@ -241,14 +241,14 @@ scenario("language: the Spanish words work in both languages, and so do the Engl
 		for _, case in ipairs({ { "niebla minima", "minimal" }, { "niebla completa", "full" }, { "fog mínima", "minimal" },
 			{ "niebla full", "full" }, { "fog minimal", "minimal" }, { "fog completa", "full" } }) do
 			H.run(w, case[1])
-			eq(tag .. "/ef " .. case[1], P.Fog(), case[2])
+			eq(tag .. "/evf " .. case[1], P.Fog(), case[2])
 		end
 
 		for _, case in ipairs({ { "estilo vivo", "vivid" }, { "estilos neutro", "neutral" }, { "look noche", "night" },
 			{ "estilo solbajo", "lowsun" }, { "estilo sol", "lowsun" }, { "look vivid", "vivid" }, { "looks neutral", "neutral" },
 			{ "estilo night", "night" }, { "look lowsun", "lowsun" } }) do
 			H.run(w, case[1])
-			eq(tag .. "/ef " .. case[1], db.lookDay, case[2])
+			eq(tag .. "/evf " .. case[1], db.lookDay, case[2])
 		end
 
 		local undo = H.undoCount(w)
@@ -276,7 +276,7 @@ scenario("language: the Spanish words work in both languages, and so do the Engl
 			local from = #w.log + 1
 			H.run(w, word)
 			local unknown = language == "en" and "I do not know" or "No conozco"
-			check(tag .. "/ef " .. word .. " is understood", not w.logHas(unknown, from))
+			check(tag .. "/evf " .. word .. " is understood", not w.logHas(unknown, from))
 			if ns.Setup.IsRunning() then
 				ns.Setup.Skip()
 			end
@@ -289,10 +289,10 @@ scenario("language: the Spanish words work in both languages, and so do the Engl
 			{ "raid desactivar", false }, { "raid on", true }, { "raid apagar", false } }) do
 			H.run(w, "tier medium")
 			H.run(w, case[1])
-			eq(tag .. "/ef " .. case[1], P.RaidPreset(), case[2])
+			eq(tag .. "/evf " .. case[1], P.RaidPreset(), case[2])
 		end
 		H.run(w, "estilo personal")
-		eq(tag .. "/ef estilo personal", db.lookDay, "custom")
+		eq(tag .. "/evf estilo personal", db.lookDay, "custom")
 		for group, expected in pairs(DECLARED) do
 			local got = {}
 			for word in pairs(ns.Aliases[group] or {}) do

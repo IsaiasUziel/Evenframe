@@ -202,7 +202,7 @@ scenario("lowsun: into a window and out of it, the exact previous values come ba
 	check("on: says the windows", w.logHas("inside its windows (dawn 05:00-08:00, dusk 17:00-20:00, game time)"))
 	check("on: says where it stands", w.logHas("Right now game time is 12:00, outside its windows"))
 	check("on: says the shadows and their cost", w.logHas("Sun shadows while the sun is low: |cffffd200Basic|r")
-		and w.logHas("They cost frame rate: check it with /ef measure"))
+		and w.logHas("They cost frame rate: check it with /evf measure"))
 	eq("the value bloom had is remembered", db.previous[BLOOM], "1")
 	undo = undoCount(w)
 
@@ -398,7 +398,7 @@ scenario("lowsun: it wins over the night inside its windows", function()
 	check("status", w.logHas("Automatic low sun: |cff33ff99yes|r. Windows (game time): dawn 05:00-08:00, dusk 17:00-20:00."
 		.. " Sun shadows: Basic. Right now game time is 19:59, inside the dusk window: low sun applies."))
 	H.run(w, "look")
-	check("/ef look tells the low-sun look", w.logHas("Look with the sun low: |cffffd200Neutral|r"))
+	check("/evf look tells the low-sun look", w.logHas("Look with the sun low: |cffffd200Neutral|r"))
 	w.finalChecks()
 end)
 
@@ -577,7 +577,7 @@ scenario("lowsun: sun shadows, the tiers and a Lab saving on shadowMode", functi
 	H.run(w, "lowsun shadows basic")
 	eq("basic again", w.get(SHADOW) .. "/" .. tostring(db.lowSunShadows), "1/basic")
 	H.run(w, "lowsun shadows ultra")
-	check("an unknown value: usage", w.logHas("Use /ef lowsun (toggles)"))
+	check("an unknown value: usage", w.logHas("Use /evf lowsun (toggles)"))
 	eq("shadow quality is never written by it", w.count("graphicsShadowQuality"), 0)
 	at(w, 20, 0)
 	eq("outside: shadowMode as the tier has it", w.get(SHADOW), "0")

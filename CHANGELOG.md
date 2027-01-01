@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.1.3
+
+### Fixed
+
+- The chat command answers even when another addon uses `/ef`. The short command is now
+  `/evf`, `/evenframe` stays, and `/ef` is registered only when it is free. If it is taken,
+  Evenframe says so once.
+- The last row of the measurements table no longer touches the title under it.
+
 ## 2.1.2
 
 ### Fixed

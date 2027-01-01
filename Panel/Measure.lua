@@ -4,7 +4,7 @@ local W, L, Panel = ns.W, ns.L, ns.Panel
 local GOLD, GREEN, GREY, RED = W.HEX_GOLD, W.HEX_ACTIVE, W.HEX_GREY, W.HEX_RED
 local INNER = Panel.INNER
 local MEASURE_SECONDS = 20
-local TABLE_ROWS = 8
+local TABLE_ROWS, ROW_HEIGHT = 8, 15
 
 local COLUMNS = {
 	{ titleKey = "MEA_COL_PROFILE", x = 0, width = 96, justify = "LEFT" },
@@ -115,7 +115,7 @@ local function Build(page)
 		ui.cells[row] = {}
 		for index, column in ipairs(COLUMNS) do
 			local cell = Panel.OneLine(W.Text(page, W.FONT_SMALL, nil, column.width, column.justify))
-			cell:SetPoint("TOPLEFT", page, "TOPLEFT", column.x, -82 - row * 16)
+			cell:SetPoint("TOPLEFT", page, "TOPLEFT", column.x, -82 - row * ROW_HEIGHT)
 			ui.cells[row][index] = cell
 		end
 	end

@@ -89,7 +89,7 @@ scenario("panel: six tabs, found by id", function()
 	check("closed at first", not Panel.IsShown())
 	w.resetWrites()
 	H.run(w, "")
-	check("/ef opens it", Panel.IsShown())
+	check("/evf opens it", Panel.IsShown())
 	eq("opening the panel writes nothing", w.totalWrites(), 0)
 	local frame, tabs = Panel.Debug()
 	check("window built", frame ~= nil and frame:IsShown())
@@ -132,7 +132,7 @@ scenario("panel: six tabs, found by id", function()
 	Panel.Toggle()
 	check("toggle closes", not Panel.IsShown())
 	H.run(w, "ui")
-	check("/ef ui opens it", Panel.IsShown())
+	check("/evf ui opens it", Panel.IsShown())
 	eq("no setting written by any of this", w.totalWrites(), 0)
 	check("tooltips render", w.hoverAll() > 60)
 	w.finalChecks()
@@ -402,8 +402,8 @@ scenario("panel: Image tab, sub-pages Light and Effects and their controls", fun
 	end
 	Panel.SelectTab("image")
 	H.run(w, "help")
-	check("help: /ef look and /ef night", w.logHas("/ef look <custom | neutral | vivid | night | lowsun>")
-		and w.logHas("/ef night - Automatic night"))
+	check("help: /evf look and /evf night", w.logHas("/evf look <custom | neutral | vivid | night | lowsun>")
+		and w.logHas("/evf night - Automatic night"))
 	check("tooltips render", w.hoverAll() > 60)
 	w.finalChecks()
 
@@ -624,10 +624,28 @@ scenario("panel: the minimap button and the game's addon list", function()
 		w.click(button)
 		check("another click closes it", not ns.Panel.IsShown())
 		H.run(w, "minimap")
-		check("/ef minimap hides it", not button:IsShown() and ns.db.minimap.hide == true)
+		check("/evf minimap hides it", not button:IsShown() and ns.db.minimap.hide == true)
 		H.run(w, "minimap")
 		check("and shows it again", button:IsShown())
 	end
 	check("the icon is the addon's own file", tostring(ns.UI.ICON):find("Evenframe\\media\\icon", 1, true) ~= nil, ns.UI.ICON)
+	w.finalChecks()
+end)
+
+scenario("panel: the measurements table ends above the next title", function()
+	local w = H.Installed({})
+	w.ns.Panel.Show("measure")
+	local ui = w.ns.Panel.Ui("measure")
+	local title
+	for _, frame in ipairs(w.frames) do
+		if frame.GetText and frame:GetText() == w.ns.L.MEA_LAST_COMPARE then
+			title = frame
+		end
+	end
+	check("the title is there", title ~= nil)
+	local last = ui.cells[#ui.cells][1]
+	local room = last.__points[1][5] - title.__points[1][5]
+	check("there is room for a whole line of text", room >= 16, room)
+	check("the rows do not touch each other", ui.cells[1][1].__points[1][5] - ui.cells[2][1].__points[1][5] >= 14)
 	w.finalChecks()
 end)
