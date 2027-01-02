@@ -3,6 +3,14 @@ local ROOT = HERE .. "/../"
 local LUA = arg[-1] or "luajit"
 
 local MUTATIONS = {
+	{ "stable fog uses a level that still shows the seam", "Profiles.lua", { "fog" },
+		"local FOG_LEVEL_STABLE, FOG_LEVEL_MINIMAL = 2, 0", "local FOG_LEVEL_STABLE, FOG_LEVEL_MINIMAL = 1, 0" },
+	{ "leaving stable fog for minimal keeps its cost", "Profiles.lua", { "fog" },
+		"elseif fog == \"minimal\" and ns.db and ns.db.fogLevelHeld then", "elseif false then" },
+	{ "minimal fog keeps overwriting the level", "Profiles.lua", { "fog" },
+		"elseif not P.InInstance() then\n\t\tns.db.fogLevelHeld = nil", "elseif false then\n\t\tns.db.fogLevelHeld = nil" },
+	{ "stable fog is not checked at login", "Auto.lua", { "fog" },
+		"ns.Profiles.HoldFogLevel()\n", "\n" },
 	{ "the /ef of another addon is taken over", "UI.lua", { "command" },
 		"\tif not sharedTaken then\n\t\tSLASH_EVENFRAMESHARED1", "\tif true then\n\t\tSLASH_EVENFRAMESHARED1" },
 	{ "the notice about /ef comes back at every login", "UI.lua", { "command" },
@@ -108,7 +116,7 @@ do
 	local index = 1
 	while index <= #arg do
 		local word = arg[index]
-		if word == "--dir" or word == "--only" or word == "--work" then
+		if word == "--dir" or word == "--only" or word == "--work" or word == "--part" then
 			options[word:sub(3)] = arg[index + 1]
 			index = index + 2
 		elseif word == "--list" then
@@ -118,6 +126,16 @@ do
 			io.stderr:write("unknown option: " .. tostring(word) .. "\n")
 			os.exit(2)
 		end
+	end
+end
+
+local part, parts = 1, 1
+if options.part then
+	part, parts = options.part:match("^(%d+)/(%d+)$")
+	part, parts = tonumber(part), tonumber(parts)
+	if not part or part < 1 or part > parts then
+		io.stderr:write("--part takes a share such as 1/4\n")
+		os.exit(2)
 	end
 end
 
@@ -172,6 +190,10 @@ if not options.work then
 	if options.only then
 		inner[#inner + 1] = "--only"
 		inner[#inner + 1] = quoted(options.only)
+	end
+	if options.part then
+		inner[#inner + 1] = "--part"
+		inner[#inner + 1] = quoted(options.part)
 	end
 	local script = "trap 'rm -rf -- \"$WORK\"' EXIT; trap 'exit 130' INT TERM HUP; " .. table.concat(inner, " ")
 	os.exit(succeeded(os.execute(("WORK=%s sh -c %s"):format(quoted(work), quoted(script)))) and 0 or 1)
@@ -248,8 +270,9 @@ if not clean then
 end
 
 local caught, missed, broken, ran = 0, 0, 0, 0
-for _, mutation in ipairs(MUTATIONS) do
-	if not options.only or mutation[1]:find(options.only, 1, true) then
+for index, mutation in ipairs(MUTATIONS) do
+	local mine = (index - 1) % parts == part - 1
+	if mine and (not options.only or mutation[1]:find(options.only, 1, true)) then
 		ran = ran + 1
 		freshCopy()
 		local applied, count = mutate(mutation)

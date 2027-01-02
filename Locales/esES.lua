@@ -32,7 +32,7 @@ ns.Aliases.commands = {
 }
 ns.Aliases.words = {
 	parar = "stop", quitar = "off", apagar = "off", desactivar = "off", activar = "on", si = "on",
-	minima = "minimal", completa = "full",
+	minima = "minimal", completa = "full", estable = "stable",
 	probar = "try", conservar = "keep", volver = "back", estado = "status", sombras = "shadows",
 	amanecer = "dawn", atardecer = "dusk", basica = "basic", basicas = "basic", completas = "full",
 }
@@ -77,10 +77,13 @@ L.ACTION_RAID_RELEASE = "Ajustes de banda devueltos"
 L.ACTION_SHADOWS_RELEASE = "Ajustes de sombras devueltos"
 L.FOG_FULL = "completa"
 L.FOG_MINIMAL = "mínima"
+L.FOG_STABLE = "estable"
 L.FOG_ADOPTED_NOTICE = "Niebla mínima: conservé tu ajuste (efectos de cómputo en 0). Para cambiarlo: pestaña Imagen o /evf fog."
 L.UNDO_FOG_MINIMAL = "Niebla mínima"
+L.UNDO_FOG_STABLE = "Niebla estable"
 L.UNDO_FOG_FULL = "Niebla completa"
 L.FOG_MINIMAL_WHAT = "más simple, encandila menos (efectos de cómputo en 0)"
+L.FOG_STABLE_WHAT = "sin el corte en el cielo al mover la cámara (niebla en nivel 2); cuesta fps"
 L.FOG_FULL_WHAT = "con volumen (efectos de cómputo activados)"
 L.FOG_SET = "Niebla |cffffd200%s|r: %s, en todos los perfiles."
 L.FOG_ALREADY = "Niebla: ya estaba en |cffffd200%s|r (%s)."
@@ -531,6 +534,9 @@ L.IMG_FOG_FULL_TIP = "Niebla con volumen: más linda, pero con el sol bajo puede
 L.IMG_FOG_MINIMAL = "Mínima"
 L.IMG_FOG_MINIMAL_TITLE = "Niebla mínima"
 L.IMG_FOG_MINIMAL_TIP = "Niebla más simple, que encandila menos (efectos de cómputo en 0). Vale para todos los perfiles y para bandas, y se mantiene al cambiar de perfil o entrar en una capital."
+L.IMG_FOG_STABLE = "Estable"
+L.IMG_FOG_STABLE_TITLE = "Niebla estable"
+L.IMG_FOG_STABLE_TIP = "Como la mínima, con la niebla dibujada con más detalle. En zonas brumosas, con poco detalle puede verse un corte en lo alto del cielo al mover la cámara; esto lo quita. Cuesta fps: compruébalo con /evf measure. (Efectos de cómputo en 0, niebla en nivel 2.)"
 L.IMG_SHARPNESS = "Nitidez"
 L.IMG_SOFTER = "más suave"
 L.IMG_SHARPER = "más nítido"
@@ -826,7 +832,7 @@ L.HELP_DYNAMIC = "/evf dynamic - escala dinámica (beta del juego, apagada por d
 L.HELP_IMAGE = "/evf image - imagen neutra: brillo 50, contraste 50, gamma 1.0, nitidez 0.4"
 L.HELP_LOOK = "/evf look <custom | neutral | vivid | night | lowsun> - estilo de imagen (brillo, contraste y gamma); sin nombre, dice cuál hay"
 L.HELP_NIGHT = "/evf night - Noche automática: otro estilo de imagen cuando en el juego se hace de noche (sí/no)"
-L.HELP_FOG = "/evf fog [minimal | full] - niebla más simple que encandila menos, o la completa (sin nada: alterna)"
+L.HELP_FOG = "/evf fog [minimal | full | stable] - niebla más simple que encandila menos, la completa, o la que no muestra el corte al mover la cámara (sin nada: alterna)"
 L.HELP_MINIMAP = "/evf minimap - muestra u oculta el botón del minimapa"
 L.HELP_LANG = "/evf lang <en | es> - idioma del addon"
 L.HELP_EXPERIMENTAL = "/evf experimental [off] - opciones avanzadas del renderizador (requiere reiniciar)"
@@ -842,7 +848,7 @@ L.CMD_LOADING = "Aún cargando; prueba en unos segundos."
 L.CMD_PROFILES = "Perfiles: sharp, balanced, performance, city (también nitido, equilibrado, rendimiento, ciudad)."
 L.CMD_LAB_USAGE = "Usa /evf lab para empezar o /evf lab stop para cancelarlo."
 L.CMD_LOOKS = "Estilos: custom, neutral, vivid, night, lowsun (o personal, neutro, vivo, noche, solbajo). Por ejemplo: /evf look vivid"
-L.CMD_FOG_USAGE = "Usa /evf fog (alterna), /evf fog minimal o /evf fog full."
+L.CMD_FOG_USAGE = "Usa /evf fog (alterna), /evf fog minimal, /evf fog full o /evf fog stable."
 L.CMD_RAID_USAGE = "Usa /evf raid (alterna), /evf raid on o /evf raid off."
 L.CMD_LANG_USAGE = "Idioma: %s. Elegir: /evf lang en | es"
 L.CMD_UNKNOWN = "No conozco \"%s\". Escribe /evf help."

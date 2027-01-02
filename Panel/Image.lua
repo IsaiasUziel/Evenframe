@@ -329,6 +329,7 @@ local function Build(page)
 	ui.fog = W.Choice(light, {
 		{ value = "full", text = L.IMG_FOG_FULL, tipTitle = L.IMG_FOG_FULL_TITLE, tip = L.IMG_FOG_FULL_TIP },
 		{ value = "minimal", text = L.IMG_FOG_MINIMAL, tipTitle = L.IMG_FOG_MINIMAL_TITLE, tip = L.IMG_FOG_MINIMAL_TIP },
+		{ value = "stable", text = L.IMG_FOG_STABLE, tipTitle = L.IMG_FOG_STABLE_TITLE, tip = L.IMG_FOG_STABLE_TIP },
 	}, 120, 22, 6, function(value)
 		P.SetFog(value)
 	end)

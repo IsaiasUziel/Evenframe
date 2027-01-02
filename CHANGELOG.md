@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.2.0
+
+### Added
+
+- Stable fog (Image tab, Light page, or `/evf fog stable`). At the low fog levels the game
+  can show a seam near the top of the sky while the camera moves in misty zones. Stable keeps
+  the fog at level 2, where it does not appear, in every profile and after restarting the
+  game. It costs frame rate, so it is never chosen for you.
+- `/evf diag` shows the fog level.
+
 ## 2.1.3
 
 ### Fixed

@@ -157,6 +157,7 @@ local function RestoreState(state, cvars)
 	end
 	if P.IsFog(state.fog) then
 		db.fog = state.fog
+		db.fogLevelHeld = state.fog == "stable" or nil
 	end
 	if P.IsTier(state.tier) then
 		db.tier = state.tier

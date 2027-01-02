@@ -98,7 +98,11 @@ The Image tab has three pages.
 If bright fog turns the screen white, lower **Bloom** on the Light page first: it works at
 any hour and costs nothing to try.
 
-**Light**: brightness, contrast, gamma, bloom and fog (full or minimal), with ready-made
+If the sky shows a seam near the top of the screen while you turn the camera in a misty zone,
+choose **Stable** fog. The game draws that seam at its low fog levels. Stable holds level 2
+in every profile, and it costs frame rate, so measure before and after.
+
+**Light**: brightness, contrast, gamma, bloom and fog (full, minimal or stable), with ready-made
 looks (Neutral, Vivid, Night, Low sun) and your own Custom values. A look is applied on
 trial: keep it within 15 seconds or it goes back by itself. *Automatic night* switches to a
 second look when night falls in the game and back in the morning, and each period remembers
@@ -151,7 +155,7 @@ uses it. Everything below is in the panel too.
 | `/evf lowsun`, `on`, `off`, `try`, `status` | Automatic low sun |
 | `/evf lowsun shadows off`, `basic`, `full` | Sun shadows while the sun is low |
 | `/evf lowsun dawn HH:MM HH:MM`, `dusk HH:MM HH:MM` | The two low-sun windows, in game time |
-| `/evf fog minimal`, `full` | Fog |
+| `/evf fog minimal`, `full`, `stable` | Fog |
 | `/evf image` | Neutral image values |
 | `/evf measure [seconds]`, `compare`, `stop`, `history` | Measurements |
 | `/evf lab`, `lab stop` | The Lab |

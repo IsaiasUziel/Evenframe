@@ -164,14 +164,21 @@ end
 
 local FOG_DEFAULT = "full"
 P.FOG_DEFAULT = FOG_DEFAULT
-local FOG_KEYS = { full = "FOG_FULL", minimal = "FOG_MINIMAL" }
+local FOG_KEYS = {
+	full = { name = "FOG_FULL", what = "FOG_FULL_WHAT", undo = "UNDO_FOG_FULL" },
+	minimal = { name = "FOG_MINIMAL", what = "FOG_MINIMAL_WHAT", undo = "UNDO_FOG_MINIMAL" },
+	stable = { name = "FOG_STABLE", what = "FOG_STABLE_WHAT", undo = "UNDO_FOG_STABLE" },
+}
+local FOG_LEVEL_STABLE, FOG_LEVEL_MINIMAL = 2, 0
+local FOG_LEVEL_NAMES = { world = "volumeFogLevel", raid = "RAIDVolumeFogLevel" }
+P.FOG_LEVEL_STABLE = FOG_LEVEL_STABLE
 
 function P.IsFog(value)
-	return value == "full" or value == "minimal"
+	return type(value) == "string" and FOG_KEYS[value] ~= nil
 end
 
 function P.FogName(value)
-	return L[FOG_KEYS[value] or FOG_KEYS[FOG_DEFAULT]]
+	return L[(FOG_KEYS[value] or FOG_KEYS[FOG_DEFAULT]).name]
 end
 
 function P.AdoptFog(delay)
@@ -204,17 +211,27 @@ function P.Fog()
 	if db and db.fogAdopted == nil then
 		P.AdoptFog()
 	end
-	if db and db.fog == "minimal" then
-		return "minimal"
+	if db and P.IsFog(db.fog) then
+		return db.fog
 	end
 	return FOG_DEFAULT
 end
 
 function P.ComputeEffects()
-	if P.Fog() == "minimal" then
+	if P.Fog() ~= "full" then
 		return 0
 	end
 	return TIER[P.Tier()].compute
+end
+
+function P.FogLevel()
+	local fog = P.Fog()
+	if fog == "stable" then
+		return FOG_LEVEL_STABLE
+	elseif fog == "minimal" and ns.db and ns.db.fogLevelHeld then
+		return FOG_LEVEL_MINIMAL
+	end
+	return nil
 end
 
 local SLIDERS = {
@@ -459,6 +476,12 @@ function P.FogValues(values)
 	if out.raidGraphicsComputeEffects ~= nil then
 		out.raidGraphicsComputeEffects = compute
 	end
+	local level = P.FogLevel()
+	for _, name in pairs(FOG_LEVEL_NAMES) do
+		if level and out[name] ~= nil then
+			out[name] = Cvar.Text(level)
+		end
+	end
 	return out
 end
 
@@ -659,6 +682,39 @@ local function Add(list, name, value, pref, period)
 	list[#list + 1] = { name, value, pref = pref or nil, period = period or nil }
 end
 
+function P.FogLevelChanges(raid)
+	local level, changes = P.FogLevel(), {}
+	if level and Cvar.Has(FOG_LEVEL_NAMES.world) then
+		changes[#changes + 1] = { FOG_LEVEL_NAMES.world, level }
+	end
+	if level and raid and Cvar.Has(FOG_LEVEL_NAMES.raid) then
+		changes[#changes + 1] = { FOG_LEVEL_NAMES.raid, level }
+	end
+	return changes
+end
+
+local function NoteFogLevel()
+	if P.Fog() == "stable" then
+		ns.db.fogLevelHeld = true
+	elseif not P.InInstance() then
+		ns.db.fogLevelHeld = nil
+	end
+end
+
+function P.HoldFogLevel()
+	local db = ns.db
+	if not db or not db.active or P.Fog() ~= "stable" then
+		return
+	end
+	ns.WhenSafe("fog", function()
+		if db.active and P.Fog() == "stable" and not (ns.Bench and ns.Bench.IsRunning()) then
+			local raid = P.RaidAvailable() and not P.InInstance() and P.RaidPreset()
+			ns.ApplyChanges(P.FogLevelChanges(raid), nil, L.FOG_STABLE)
+			NoteFogLevel()
+		end
+	end)
+end
+
 local function Fit(name, value)
 	while value > 0 and not Cvar.Allowed(name, value) do
 		value = value - 1
@@ -718,6 +774,9 @@ function P.Build(id)
 		Control("raidGraphicsSSAO", tier.ssao)
 		Control("raidGraphicsDepthEffects", tier.depth)
 		Control("raidGraphicsProjectedTextures", 1)
+	end
+	for _, change in ipairs(P.FogLevelChanges(raid)) do
+		Add(list, change[1], change[2])
 	end
 
 	local sun = P.SunShadowMode and P.SunShadowMode(id) or nil
@@ -868,6 +927,7 @@ function P.Apply(id, opts)
 		summary.failed = summary.failed + layer.failed
 		if not opts.bench then
 			ns.db.active = id
+			NoteFogLevel()
 		end
 		if not opts.quiet then
 			if summary.changed == 0 then
@@ -1030,10 +1090,10 @@ function P.SetFog(value)
 	end
 	db.fogAdopted = true
 	if value ~= current then
-		PushUndo(value == "minimal" and L.UNDO_FOG_MINIMAL or L.UNDO_FOG_FULL)
+		PushUndo(L[FOG_KEYS[value].undo])
 	end
 	db.fog = value
-	local what = value == "minimal" and L.FOG_MINIMAL_WHAT or L.FOG_FULL_WHAT
+	local what = L[FOG_KEYS[value].what]
 	if value ~= current then
 		ns.Print(L.FOG_SET:format(P.FogName(value), what))
 	else

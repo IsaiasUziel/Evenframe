@@ -2,7 +2,7 @@ local addonName, ns = ...
 local L = ns.L
 
 ns.name = addonName
-ns.VERSION = "2.1.3"
+ns.VERSION = "2.2.0"
 ns.SCHEMA = 1
 
 local PREFIX = "|cff66ccffEvenframe|r: "
@@ -670,8 +670,11 @@ local function Sanitize(db)
 		db.memory = nil
 	end
 
-	if db.fog ~= nil and not OneOf(db.fog, "full", "minimal") then
+	if db.fog ~= nil and not OneOf(db.fog, "full", "minimal", "stable") then
 		db.fog = nil
+	end
+	if db.fogLevelHeld ~= true then
+		db.fogLevelHeld = nil
 	end
 
 	local P = ns.Profiles

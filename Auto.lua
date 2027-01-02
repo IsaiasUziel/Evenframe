@@ -518,6 +518,9 @@ ns.Listen("PLAYER_ENTERING_WORLD", function()
 			if ns.Profiles and ns.Profiles.RecoverLowSun then
 				ns.Profiles.RecoverLowSun()
 			end
+			if ns.Profiles and ns.Profiles.HoldFogLevel then
+				ns.Profiles.HoldFogLevel()
+			end
 			Auto.CheckPeriod()
 			Auto.PeriodWatch()
 		end)

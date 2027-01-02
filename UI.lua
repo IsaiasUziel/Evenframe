@@ -663,7 +663,7 @@ function UI.Diag()
 	ns.Detail("GetCVarInfo: " .. table.concat(info, "; ") .. ".")
 	local shadows = {}
 	for _, name in ipairs({ "shadowMode", "shadowSoft", "shadowBlendCascades", "clusteredShading", "maxLightDist",
-		"volumeFog" }) do
+		"volumeFog", "volumeFogLevel" }) do
 		shadows[#shadows + 1] = Cvar.Has(name) and ShowValue(name) or (name .. ": " .. L.DG_MISSING)
 	end
 	ns.Detail(L.DG_SHADOWS:format(table.concat(shadows, ", ")))
@@ -733,7 +733,7 @@ local COMMANDS = {
 	setup = "setup", tier = "tier", raid = "raid",
 }
 local WORDS = {
-	on = "on", off = "off", yes = "on", no = "off", stop = "stop", minimal = "minimal", full = "full",
+	on = "on", off = "off", yes = "on", no = "off", stop = "stop", minimal = "minimal", full = "full", stable = "stable",
 	try = "try", keep = "keep", back = "back", status = "status", shadows = "shadows", basic = "basic",
 	dawn = "dawn", dusk = "dusk",
 }

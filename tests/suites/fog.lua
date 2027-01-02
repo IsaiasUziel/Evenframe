@@ -562,9 +562,10 @@ scenario("fog: the control on the Image tab", function()
 	local frame = ns.Panel.Debug()
 	check("panel built", frame ~= nil and frame:IsShown())
 	local ui = ns.Panel.Ui("image")
-	check("fog control", type(ui.fog) == "table" and #ui.fog.buttons == 2)
+	check("fog control", type(ui.fog) == "table" and #ui.fog.buttons == 3)
 	local full, minimal = ui.fog.buttons[1], ui.fog.buttons[2]
-	eq("choices by id", full.value .. " " .. minimal.value, "full minimal")
+	local stable = ui.fog.buttons[3]
+	eq("choices by id", full.value .. " " .. minimal.value .. " " .. stable.value, "full minimal stable")
 	ns.Panel.Refresh()
 	eq("on opening: Full marked", tostring(full.selected) .. "/" .. tostring(minimal.selected), "true/false")
 	w.click(minimal)
@@ -579,9 +580,162 @@ scenario("fog: the control on the Image tab", function()
 	eq("Undo: marked", tostring(full.selected) .. "/" .. tostring(minimal.selected), "true/false")
 	H.run(w, "fog minimal")
 	eq("command: marked", tostring(full.selected) .. "/" .. tostring(minimal.selected), "false/true")
+	w.click(stable)
+	w.advance(3)
+	eq("click on Stable: preference", db.fog, "stable")
+	eq("click on Stable: marked", tostring(minimal.selected) .. "/" .. tostring(stable.selected), "false/true")
+	eq("click on Stable: level", w.get("volumeFogLevel"), "2")
 	for _, id in ipairs({ "profiles", "image", "saved", "measure", "lab", "options" }) do
 		ns.Panel.SelectTab(id)
 	end
 	check("tooltips render", w.hoverAll() > 20)
+	w.finalChecks()
+end)
+
+local LEVEL, RAIDLEVEL = "volumeFogLevel", "RAIDVolumeFogLevel"
+
+for _, mode in ipairs({ "sync", "delayed" }) do
+	scenario("fog: stable holds level 2 whatever the game derives (" .. mode .. ")", function()
+		local w = beforeFog({ derive = mode })
+		local ns = w.ns
+		local P, State = ns.Profiles, ns.State
+		w.login()
+		local db = ns.db
+		eq("active profile", db.active, "balanced")
+		eq("full: no level of its own", P.FogLevel(), nil)
+		eq("full: nothing expected about the level", P.ExpectedValues("balanced")[LEVEL], nil)
+		local undo, from = State.UndoCount(), #w.log + 1
+		H.run(w, "fog stable")
+		eq("preference", db.fog, "stable")
+		eq("compute effects as in minimal", w.get(GCE) .. "/" .. w.get(RAIDGCE), "0/0")
+		eq("level in the world and in raids", w.get(LEVEL) .. "/" .. w.get(RAIDLEVEL), "2/2")
+		eq("one undo step", State.UndoCount(), undo + 1)
+		eq("undo label", State.UndoLabel(), "Stable fog")
+		check("says that it costs frame rate", w.logHas("it costs frame rate", from))
+		eq("nothing left to re-assert", ns.ExpectedCount(), 0)
+
+		w.resetWrites()
+		for _, id in ipairs(ORDER) do
+			w.slash(id)
+			w.advance(2.5)
+			eq("level 2 with " .. id, w.get(LEVEL), "2")
+			eq("expected value, " .. id, P.ExpectedValues(id)[LEVEL], "2")
+		end
+		H.run(w, "balanced")
+		w.enterZone(H.CAPITAL)
+		eq("level 2 in a capital", db.active .. "/" .. w.get(LEVEL), "city/2")
+		w.enterZone(H.OUTSIDE)
+		eq("level 2 on the way out", w.get(LEVEL), "2")
+		eq("never rewritten", w.count(LEVEL) + w.count(GCE), 0)
+
+		H.run(w, "fog minimal")
+		eq("to minimal: compute effects do not change, so the level is lowered by hand",
+			w.get(LEVEL) .. "/" .. w.get(RAIDLEVEL), "0/0")
+		eq("to minimal: the level is the game's again", tostring(db.fogLevelHeld) .. "/" .. tostring(P.FogLevel()), "nil/nil")
+		w.raw(LEVEL, "3")
+		H.run(w, "performance")
+		eq("minimal: a level set by hand is left alone", w.get(LEVEL), "3")
+
+		H.run(w, "fog stable")
+		eq("stable again", w.get(LEVEL), "2")
+		H.run(w, "fog full")
+		eq("to full: what the game derives", w.get(GCE) .. "/" .. w.get(LEVEL), "1/1")
+		H.run(w, "undo")
+		eq("undo: stable again", db.fog .. "/" .. w.get(LEVEL), "stable/2")
+		H.run(w, "undo")
+		eq("another undo: minimal with the level it had", db.fog .. "/" .. w.get(LEVEL), "minimal/3")
+		H.run(w, "fog stable")
+		H.run(w, "fog")
+		eq("with no word: to minimal", db.fog .. "/" .. w.get(LEVEL), "minimal/0")
+		w.finalChecks()
+	end)
+end
+
+scenario("fog: stable comes back after a restart that lowered the level", function()
+	local w = beforeFog({ derive = "sync" })
+	w.login()
+	H.run(w, "balanced")
+	H.run(w, "fog stable")
+
+	local lowered = H.Reload(w, { manual = { [LEVEL] = "0", [RAIDLEVEL] = "0" } })
+	lowered.login()
+	eq("level 2 again", lowered.get(LEVEL) .. "/" .. lowered.get(RAIDLEVEL), "2/2")
+	eq("without touching compute effects", lowered.count(GCE), 0)
+	lowered.finalChecks()
+
+	local kept = H.Reload(lowered)
+	kept.login()
+	eq("already at 2: not written", kept.count(LEVEL), 0)
+
+	local fighting = H.Reload(lowered, { manual = { [LEVEL] = "0" } })
+	fighting.fire("ADDON_LOADED", "Evenframe")
+	fighting.fire("PLAYER_LOGIN")
+	fighting.enterCombat()
+	fighting.fire("PLAYER_ENTERING_WORLD", true, false)
+	fighting.advance(6)
+	eq("login in combat: waits", fighting.get(LEVEL), "0")
+	fighting.leaveCombat()
+	eq("login in combat: afterwards", fighting.get(LEVEL), "2")
+
+	H.run(fighting, "fog minimal")
+	local minimal = H.Reload(fighting, { manual = { [LEVEL] = "3" } })
+	minimal.login()
+	eq("minimal: login does not touch the level", minimal.get(LEVEL) .. "/" .. minimal.count(LEVEL), "3/0")
+end)
+
+scenario("fog: stable and the original settings", function()
+	local w = beforeFog({ derive = "sync" })
+	w.login()
+	local db = w.ns.db
+	local original = db.backup[LEVEL]
+	check("the original level is in the backup", original ~= nil)
+	H.run(w, "fog stable")
+	H.run(w, "restore")
+	eq("restore: the original level", w.get(LEVEL), original)
+	local again = H.Reload(w)
+	again.login()
+	eq("paused: login leaves it alone", again.get(LEVEL), original)
+	w.finalChecks()
+
+	w = beforeFog({ derive = "sync" })
+	w.login()
+	H.run(w, "balanced")
+	H.run(w, "save Clear sky")
+	H.run(w, "fog stable")
+	local id
+	for _, entry in ipairs(w.ns.db.snapshots) do
+		if entry.name == "Clear sky" then
+			id = entry.id
+		end
+	end
+	w.ns.State.ApplySnapshot(id)
+	w.advance(3)
+	check("a saved setup brings its own fog", w.ns.db.fog ~= "stable" and w.get(LEVEL) ~= "2", tostring(w.ns.db.fog) .. "/" .. w.get(LEVEL))
+	w.finalChecks()
+end)
+
+scenario("fog: leaving stable inside a dungeon finishes the raid value outside", function()
+	local w = beforeFog({ derive = "sync" })
+	w.login()
+	H.run(w, "balanced")
+	H.run(w, "fog stable")
+	w.instance = true
+	H.run(w, "fog minimal")
+	eq("inside: the world level", w.get(LEVEL), "0")
+	eq("inside: the raid level waits", w.get(RAIDLEVEL), "2")
+	w.instance = false
+	H.run(w, "performance")
+	eq("outside: the raid level too", w.get(RAIDLEVEL), "0")
+	eq("outside: done", tostring(w.ns.db.fogLevelHeld), "nil")
+	w.finalChecks()
+end)
+
+scenario("fog: a client without the fog level still gets minimal from stable", function()
+	local w = World.New({ missing = { LEVEL, RAIDLEVEL } })
+	w.login()
+	w.ns.Setup.Skip()
+	H.run(w, "balanced")
+	H.run(w, "fog stable")
+	eq("preference and compute effects", w.ns.db.fog .. "/" .. w.get(GCE), "stable/0")
 	w.finalChecks()
 end)

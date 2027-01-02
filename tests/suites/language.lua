@@ -198,7 +198,7 @@ local DECLARED = {
 	looks = "neutro noche personal sol solbajo vivo",
 	commands = "ayuda banda bandas comparar configurar deshacer dinamico estilo estilos guardar historial idioma imagen "
 		.. "laboratorio medir memoria minimapa niebla nivel noche parar perfil restaurar solbajo tope",
-	words = "activar amanecer apagar atardecer basica basicas completa completas conservar desactivar estado minima "
+	words = "activar amanecer apagar atardecer basica basicas completa completas conservar desactivar estable estado minima "
 		.. "parar probar quitar si sombras volver",
 	languages = "castellano espanol español ingles",
 }
@@ -239,7 +239,8 @@ scenario("language: the Spanish words work in both languages, and so do the Engl
 		H.run(w, "tier light")
 
 		for _, case in ipairs({ { "niebla minima", "minimal" }, { "niebla completa", "full" }, { "fog mínima", "minimal" },
-			{ "niebla full", "full" }, { "fog minimal", "minimal" }, { "fog completa", "full" } }) do
+			{ "niebla full", "full" }, { "fog minimal", "minimal" }, { "fog completa", "full" }, { "niebla estable", "stable" },
+			{ "fog stable", "stable" } }) do
 			H.run(w, case[1])
 			eq(tag .. "/evf " .. case[1], P.Fog(), case[2])
 		end
